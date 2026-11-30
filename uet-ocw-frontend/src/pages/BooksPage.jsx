@@ -26,10 +26,12 @@ export default function BooksPage() {
   const [bookFileInputKey, setBookFileInputKey] = useState(0)
   const [bookThumbnailInputKey, setBookThumbnailInputKey] = useState(0)
   const [bookForm, setBookForm] = useState({
-    is_generic: false,
+    visibility_scope: 'DEPARTMENT',
     faculty_id: '',
     department_id: '',
     course_id: '',
+    faculty_ids: [],
+    department_ids: [],
     title: '',
     description: '',
     thumbnail: '',
@@ -124,20 +126,30 @@ export default function BooksPage() {
     return books.filter((book) => {
       const course = book.course || coursesById[String(book.course_id)] || null
       const bookDepartmentId = book.department_id || course?.department_id
+      const facultyTargets = new Set((book.faculty_ids || []).map(String))
+      const departmentTargets = new Set((book.department_ids || []).map(String))
+      const isGlobal = book.visibility_scope === 'GLOBAL'
       let matchesDepartment = true
 
       if (selectedDepartmentId) {
-        matchesDepartment = String(bookDepartmentId) === String(selectedDepartmentId)
+        const selectedDepartment = departments.find((item) => String(item.id) === String(selectedDepartmentId))
+        matchesDepartment = isGlobal
+          || String(bookDepartmentId) === String(selectedDepartmentId)
+          || departmentTargets.has(String(selectedDepartmentId))
+          || facultyTargets.has(String(selectedDepartment?.faculty_id))
       } else if (selectedFacultyId) {
         const departmentIds = new Set(facultyDepartments.map((department) => String(department.id)))
-        matchesDepartment = departmentIds.has(String(bookDepartmentId))
+        matchesDepartment = isGlobal
+          || facultyTargets.has(String(selectedFacultyId))
+          || departmentIds.has(String(bookDepartmentId))
+          || [...departmentTargets].some((departmentId) => departmentIds.has(departmentId))
       }
 
       const haystack = `${book.title || ''} ${book.description || ''} ${course?.title || ''} ${course?.course_code || ''}`.toLowerCase()
       const matchesSearch = !debouncedSearchTerm || haystack.includes(debouncedSearchTerm)
       return matchesDepartment && matchesSearch
     })
-  }, [books, coursesById, debouncedSearchTerm, facultyDepartments, selectedDepartmentId, selectedFacultyId])
+  }, [books, coursesById, debouncedSearchTerm, departments, facultyDepartments, selectedDepartmentId, selectedFacultyId])
 
   const clearFilters = () => {
     setSelectedFacultyId(null)
@@ -152,10 +164,12 @@ export default function BooksPage() {
 
   const resetBookForm = () => {
     setBookForm({
-      is_generic: false,
+      visibility_scope: 'DEPARTMENT',
       faculty_id: '',
       department_id: '',
       course_id: '',
+      faculty_ids: [],
+      department_ids: [],
       title: '',
       description: '',
       thumbnail: '',
@@ -175,13 +189,16 @@ export default function BooksPage() {
 
   const openEditBookForm = (book) => {
     const course = book.course || coursesById[String(book.course_id)] || null
-    const department = departments.find((item) => String(item.id) === String(course?.department_id))
+    const directDepartmentId = book.department_id || course?.department_id
+    const department = departments.find((item) => String(item.id) === String(directDepartmentId))
     setEditingBookId(book.id)
     setBookForm({
-      is_generic: !book.course_id && !book.department_id,
+      visibility_scope: book.visibility_scope || (!book.course_id && !book.department_id ? 'GLOBAL' : book.course_id ? 'COURSE' : 'DEPARTMENT'),
       faculty_id: department?.faculty_id ? String(department.faculty_id) : '',
       department_id: book.department_id ? String(book.department_id) : course?.department_id ? String(course.department_id) : '',
       course_id: book.course_id ? String(book.course_id) : '',
+      faculty_ids: (book.faculty_ids || []).map(String),
+      department_ids: (book.department_ids || []).map(String),
       title: book.title || '',
       description: book.description || '',
       thumbnail: book.thumbnail || '',
@@ -209,11 +226,11 @@ export default function BooksPage() {
       let fileSize = null
       let mimeType = ''
       let thumbnailValue = bookForm.thumbnail.trim()
-      const bookFolder = bookForm.is_generic
-        ? 'books/resources'
-        : bookForm.course_id
+      const bookFolder = bookForm.visibility_scope === 'COURSE' && bookForm.course_id
           ? `courses/${bookForm.course_id}/books`
-          : `departments/${bookForm.department_id}/books`
+          : bookForm.visibility_scope === 'DEPARTMENT' && bookForm.department_id
+            ? `departments/${bookForm.department_id}/books`
+            : 'books/resources'
       if (bookFile) {
         const uploaded = await uploadFile({ file: bookFile, folder: bookFolder })
         fileUrlValue = uploaded.local_url || uploaded.public_url || uploaded.relative_path || ''
@@ -229,8 +246,11 @@ export default function BooksPage() {
       await sendJson(isEditingBook ? `/course-resources/${editingBookId}` : '/course-resources', {
         method: isEditingBook ? 'PATCH' : 'POST',
         body: {
-          course_id: bookForm.is_generic || !bookForm.course_id ? null : Number(bookForm.course_id),
-          department_id: bookForm.is_generic || bookForm.course_id ? null : Number(bookForm.department_id),
+          visibility_scope: bookForm.visibility_scope,
+          course_id: bookForm.visibility_scope === 'COURSE' ? Number(bookForm.course_id) : null,
+          department_id: bookForm.visibility_scope === 'DEPARTMENT' ? Number(bookForm.department_id) : null,
+          faculty_ids: ['FACULTY', 'MULTIPLE'].includes(bookForm.visibility_scope) ? bookForm.faculty_ids.map(Number) : [],
+          department_ids: bookForm.visibility_scope === 'MULTIPLE' ? bookForm.department_ids.map(Number) : [],
           title: bookForm.title,
           resource_type: 'BOOK',
           description: bookForm.description || null,
@@ -345,7 +365,7 @@ export default function BooksPage() {
             bookForm={bookForm}
             setBookForm={setBookForm}
             faculties={faculties}
-            departments={formDepartments}
+            departments={departments}
             courses={formCourses}
             bookFileInputKey={bookFileInputKey}
             bookThumbnailInputKey={bookThumbnailInputKey}
@@ -458,7 +478,7 @@ export default function BooksPage() {
                           <h3>{book.title || 'Untitled book'}</h3>
                           <div className="teacher-strip compact">
                             <span className="teacher-avatar">{initials(course?.title || book.title)}</span>
-                            <span>{course ? formatCourseTitle(course) : department ? `${department.name} department` : 'Generic book'}</span>
+                            <span>{visibilitySummary(book, course, department, faculties, departments)}</span>
                           </div>
                           <p className={book.description ? 'course-card-description' : 'course-card-description empty'}>
                             {book.description || 'Book details are available in the course reading catalog.'}
@@ -541,54 +561,102 @@ function BookFormDialog({
           </button>
         </div>
         <form className="instructor-upload-form lecture-dialog-form" onSubmit={onSubmit}>
-          <label className="wide checkbox-field">
-            <input
-              type="checkbox"
-              checked={bookForm.is_generic}
-              onChange={(event) => setBookForm({ ...bookForm, is_generic: event.target.checked, faculty_id: '', department_id: '', course_id: '' })}
+          <label className="wide">
+            Book visibility
+            <select
+              value={bookForm.visibility_scope}
+              onChange={(event) => setBookForm({
+                ...bookForm,
+                visibility_scope: event.target.value,
+                faculty_id: '', department_id: '', course_id: '', faculty_ids: [], department_ids: [],
+              })}
+            >
+              <option value="COURSE">Specific course</option>
+              <option value="DEPARTMENT">Specific department</option>
+              <option value="FACULTY">Entire faculty — all departments</option>
+              <option value="MULTIPLE">Multiple faculties/departments</option>
+              <option value="GLOBAL">All faculties</option>
+            </select>
+          </label>
+
+          {['COURSE', 'DEPARTMENT'].includes(bookForm.visibility_scope) && (
+            <>
+              <label>
+                Faculty
+                <select
+                  value={bookForm.faculty_id}
+                  onChange={(event) => setBookForm({ ...bookForm, faculty_id: event.target.value, department_id: '', course_id: '' })}
+                  required
+                >
+                  <option value="">Select faculty</option>
+                  {faculties.map((faculty) => (
+                    <option key={faculty.id} value={faculty.id}>{faculty.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Department
+                <select
+                  value={bookForm.department_id}
+                  onChange={(event) => setBookForm({ ...bookForm, department_id: event.target.value, course_id: '' })}
+                  required
+                >
+                  <option value="">Select department</option>
+                  {departments
+                    .filter((department) => !bookForm.faculty_id || String(department.faculty_id) === String(bookForm.faculty_id))
+                    .map((department) => (
+                      <option key={department.id} value={department.id}>{department.name}</option>
+                    ))}
+                </select>
+              </label>
+            </>
+          )}
+
+          {bookForm.visibility_scope === 'COURSE' && (
+            <label className="wide">
+              Course
+              <select
+                value={bookForm.course_id}
+                onChange={(event) => setBookForm({ ...bookForm, course_id: event.target.value })}
+                required
+              >
+                <option value="">Select course</option>
+                {courses.map((course) => (
+                  <option key={course.id} value={course.id}>{formatCourseTitle(course)}</option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {bookForm.visibility_scope === 'FACULTY' && (
+            <label className="wide">
+              Faculty
+              <select
+                value={bookForm.faculty_ids[0] || ''}
+                onChange={(event) => setBookForm({ ...bookForm, faculty_ids: event.target.value ? [event.target.value] : [] })}
+                required
+              >
+                <option value="">Select faculty</option>
+                {faculties.map((faculty) => (
+                  <option key={faculty.id} value={faculty.id}>{faculty.name}</option>
+                ))}
+              </select>
+            </label>
+          )}
+
+          {bookForm.visibility_scope === 'MULTIPLE' && (
+            <VisibilityTargetPicker
+              faculties={faculties}
+              departments={departments}
+              facultyIds={bookForm.faculty_ids}
+              departmentIds={bookForm.department_ids}
+              onChange={(faculty_ids, department_ids) => setBookForm({ ...bookForm, faculty_ids, department_ids })}
             />
-            Generic book
-          </label>
-          <label>
-            Faculty
-            <select
-              value={bookForm.faculty_id}
-              onChange={(event) => setBookForm({ ...bookForm, faculty_id: event.target.value, department_id: '', course_id: '' })}
-              disabled={bookForm.is_generic}
-              required={!bookForm.is_generic}
-            >
-              <option value="">All faculties</option>
-              {faculties.map((faculty) => (
-                <option key={faculty.id} value={faculty.id}>{faculty.name}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Department
-            <select
-              value={bookForm.department_id}
-              onChange={(event) => setBookForm({ ...bookForm, department_id: event.target.value, course_id: '' })}
-              disabled={bookForm.is_generic}
-            >
-              <option value="">All departments</option>
-              {departments.map((department) => (
-                <option key={department.id} value={department.id}>{department.name}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Course
-            <select
-              value={bookForm.course_id}
-              onChange={(event) => setBookForm({ ...bookForm, course_id: event.target.value })}
-              disabled={bookForm.is_generic}
-            >
-              <option value="">Department level (no course)</option>
-              {courses.map((course) => (
-                <option key={course.id} value={course.id}>{formatCourseTitle(course)}</option>
-              ))}
-            </select>
-          </label>
+          )}
+
+          {bookForm.visibility_scope === 'GLOBAL' && (
+            <p className="wide visibility-help">This book will appear under every faculty and department.</p>
+          )}
           <label>
             Title
             <input value={bookForm.title} onChange={(event) => setBookForm({ ...bookForm, title: event.target.value })} required />
@@ -620,6 +688,70 @@ function BookFormDialog({
         </form>
       </section>
     </div>
+  )
+}
+
+function VisibilityTargetPicker({ faculties, departments, facultyIds, departmentIds, onChange }) {
+  const selectedFaculties = new Set(facultyIds.map(String))
+  const selectedDepartments = new Set(departmentIds.map(String))
+
+  const toggleFaculty = (facultyId) => {
+    const value = String(facultyId)
+    const nextFaculties = new Set(selectedFaculties)
+    const nextDepartments = new Set(selectedDepartments)
+    if (nextFaculties.has(value)) {
+      nextFaculties.delete(value)
+    } else {
+      nextFaculties.add(value)
+      departments
+        .filter((department) => String(department.faculty_id) === value)
+        .forEach((department) => nextDepartments.delete(String(department.id)))
+    }
+    onChange([...nextFaculties], [...nextDepartments])
+  }
+
+  const toggleDepartment = (departmentId) => {
+    const value = String(departmentId)
+    const nextDepartments = new Set(selectedDepartments)
+    if (nextDepartments.has(value)) nextDepartments.delete(value)
+    else nextDepartments.add(value)
+    onChange([...selectedFaculties], [...nextDepartments])
+  }
+
+  return (
+    <fieldset className="wide visibility-target-picker">
+      <legend>Available in</legend>
+      <p>Selecting a faculty includes all of its departments.</p>
+      <div className="visibility-faculty-list">
+        {faculties.map((faculty) => {
+          const facultyId = String(faculty.id)
+          const wholeFaculty = selectedFaculties.has(facultyId)
+          const facultyDepartments = departments.filter((department) => String(department.faculty_id) === facultyId)
+          return (
+            <section key={faculty.id} className="visibility-faculty-option">
+              <label className="checkbox-field">
+                <input type="checkbox" checked={wholeFaculty} onChange={() => toggleFaculty(facultyId)} />
+                <strong>{faculty.name}</strong> — all departments
+              </label>
+              {!wholeFaculty && facultyDepartments.length > 0 && (
+                <div className="visibility-department-list">
+                  {facultyDepartments.map((department) => (
+                    <label key={department.id} className="checkbox-field">
+                      <input
+                        type="checkbox"
+                        checked={selectedDepartments.has(String(department.id))}
+                        onChange={() => toggleDepartment(department.id)}
+                      />
+                      {department.name}
+                    </label>
+                  ))}
+                </div>
+              )}
+            </section>
+          )
+        })}
+      </div>
+    </fieldset>
   )
 }
 
@@ -666,6 +798,23 @@ function formatFileSize(size) {
   if (bytes < 1024) return `${bytes} B`
   if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+function visibilitySummary(book, course, department, faculties, departments) {
+  if (book.visibility_scope === 'GLOBAL') return 'All faculties'
+  if (course) return formatCourseTitle(course)
+  if (department) return `${department.name} department`
+
+  const facultyNames = (book.faculty_ids || [])
+    .map((id) => faculties.find((faculty) => String(faculty.id) === String(id))?.name)
+    .filter(Boolean)
+  const departmentNames = (book.department_ids || [])
+    .map((id) => departments.find((item) => String(item.id) === String(id))?.name)
+    .filter(Boolean)
+  const targets = [...facultyNames, ...departmentNames]
+  if (!targets.length) return 'All faculties'
+  if (targets.length === 1) return facultyNames.length ? `${targets[0]} — all departments` : targets[0]
+  return `${targets.slice(0, 2).join(', ')}${targets.length > 2 ? ` +${targets.length - 2}` : ''}`
 }
 
 function initials(name) {

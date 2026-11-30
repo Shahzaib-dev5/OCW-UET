@@ -140,7 +140,58 @@ class CourseResource(db.Model):
     )
     department = db.relationship("Department")
 
+    visible_faculties = db.relationship(
+        "BookFacultyVisibility",
+        back_populates="book",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
+    )
+    visible_departments = db.relationship(
+        "BookDepartmentVisibility",
+        back_populates="book",
+        cascade="all, delete-orphan",
+        passive_deletes=True,
+        lazy="selectin",
+    )
+
     owner = db.relationship("User")
 
     def __repr__(self):
         return f"<CourseResource {self.title}>"
+
+
+class BookFacultyVisibility(db.Model):
+    __tablename__ = "book_faculty_visibility"
+
+    book_id = db.Column(
+        BigIntegerUnsigned,
+        db.ForeignKey("course_resources.id", name="fk_book_faculty_visibility_book", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    faculty_id = db.Column(
+        BigIntegerUnsigned,
+        db.ForeignKey("faculties.id", name="fk_book_faculty_visibility_faculty", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+    book = db.relationship("CourseResource", back_populates="visible_faculties")
+    faculty = db.relationship("Faculty")
+
+
+class BookDepartmentVisibility(db.Model):
+    __tablename__ = "book_department_visibility"
+
+    book_id = db.Column(
+        BigIntegerUnsigned,
+        db.ForeignKey("course_resources.id", name="fk_book_department_visibility_book", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    department_id = db.Column(
+        BigIntegerUnsigned,
+        db.ForeignKey("departments.id", name="fk_book_department_visibility_department", ondelete="CASCADE"),
+        primary_key=True,
+    )
+
+    book = db.relationship("CourseResource", back_populates="visible_departments")
+    department = db.relationship("Department")

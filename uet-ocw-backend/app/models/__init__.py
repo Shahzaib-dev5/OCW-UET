@@ -11,7 +11,7 @@ from app.models.lecture import Lecture
 from app.models.menu import MenuItem
 from app.models.media import MediaFile
 from app.models.research import ResearchPaper, ResearchPaperAuthor
-from app.models.resource import CourseResource
+from app.models.resource import BookDepartmentVisibility, BookFacultyVisibility, CourseResource
 from app.models.role import Role
 from app.models.site_setting import SiteSetting
 from app.models.user import User
@@ -36,6 +36,8 @@ __all__ = [
     "ResearchPaper",
     "ResearchPaperAuthor",
     "CourseResource",
+    "BookDepartmentVisibility",
+    "BookFacultyVisibility",
     "Role",
     "SiteSetting",
     "User",

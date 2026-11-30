@@ -3364,6 +3364,56 @@ p {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.visibility-help {
+  background: #f4f8fc;
+  border: 1px solid #d6e2ee;
+  border-radius: 8px;
+  color: #44576a;
+  margin: 0;
+  padding: 10px 12px;
+}
+
+.visibility-target-picker {
+  border: 1px solid #d6e2ee;
+  border-radius: 8px;
+  margin: 0;
+  max-height: 310px;
+  overflow: auto;
+  padding: 12px;
+}
+
+.visibility-target-picker legend {
+  color: var(--uet-navy);
+  font-weight: 800;
+  padding: 0 5px;
+}
+
+.visibility-target-picker > p {
+  color: #647486;
+  font-size: 0.78rem;
+  margin: 0 0 10px;
+}
+
+.visibility-faculty-list,
+.visibility-department-list {
+  display: grid;
+  gap: 7px;
+}
+
+.visibility-faculty-option {
+  border-bottom: 1px solid #e8eef4;
+  padding: 4px 0 10px;
+}
+
+.visibility-faculty-option:last-child {
+  border-bottom: 0;
+}
+
+.visibility-department-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding: 8px 0 0 24px;
+}
+
 .books-result-actions {
   align-items: center;
   display: flex;
