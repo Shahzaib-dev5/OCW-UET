@@ -358,7 +358,7 @@ export default function BooksPage() {
         )}
 
         {loading ? (
-          <section className="course-grid" aria-label="Loading books">
+          <section className="course-grid book-grid" aria-label="Loading books">
             {[1, 2, 3].map((item) => (
               <article key={item} className="course-card skeleton-card" aria-hidden="true">
                 <div className="skeleton-media" />
@@ -414,7 +414,7 @@ export default function BooksPage() {
             </section>
 
             {filteredBooks.length ? (
-              <section className="course-grid" aria-label="Books">
+              <section className="course-grid book-grid" aria-label="Books">
                 {filteredBooks.map((book) => {
                   const course = book.course || coursesById[String(book.course_id)] || null
                   const department = book.department || departments.find((item) => String(item.id) === String(book.department_id)) || null
