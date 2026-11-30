@@ -3415,14 +3415,52 @@ p {
   padding: 6px 9px;
 }
 
+.course-page .compact-card-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 1280px;
+}
+
+.course-page .compact-card-grid .course-card-media,
+.course-page .compact-card-grid .skeleton-media {
+  aspect-ratio: 16 / 7;
+}
+
+.course-page .compact-card-grid .course-card-body {
+  padding: 9px 12px 7px;
+}
+
+.course-page .compact-card-grid .course-card-body h3 {
+  font-size: 0.9rem;
+  min-height: 0;
+  -webkit-line-clamp: 1;
+}
+
+.course-page .compact-card-grid .teacher-strip.compact {
+  margin-top: 7px;
+}
+
+.course-page .compact-card-grid .course-card-description {
+  font-size: 0.76rem;
+  margin-top: 6px;
+  -webkit-line-clamp: 1;
+}
+
+.course-page .compact-card-grid .course-card-footer {
+  gap: 8px;
+  padding: 7px 12px 8px;
+}
+
 @media (max-width: 1199px) {
-  .books-page .book-grid {
+  .books-page .book-grid,
+  .course-page .compact-card-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 839px) {
-  .books-page .book-grid {
+  .books-page .book-grid,
+  .course-page .compact-card-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -4780,7 +4818,8 @@ img.course-details-image-preview {
 }
 
 @media (max-width: 575px) {
-  .books-page .book-grid {
+  .books-page .book-grid,
+  .course-page .compact-card-grid {
     grid-template-columns: 1fr;
   }
 }

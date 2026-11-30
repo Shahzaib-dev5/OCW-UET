@@ -173,7 +173,7 @@ export default function CoursePage() {
         {error && <div className="alert-box">{error}</div>}
 
         {loading ? (
-          <section className="course-grid" aria-label="Loading courses">
+          <section className="course-grid compact-card-grid" aria-label="Loading courses">
             {[1, 2, 3].map((item) => (
               <article key={item} className="course-card skeleton-card" aria-hidden="true">
                 <div className="skeleton-media" />
@@ -207,7 +207,7 @@ export default function CoursePage() {
             </section>
 
             {filteredCourses.length ? (
-              <section className="course-grid" aria-label="Courses">
+              <section className="course-grid compact-card-grid" aria-label="Courses">
                 {filteredCourses.map((course) => (
                   <article key={course.id} className="course-card">
                     <Link className="course-card-link" to={`/courses/${course.id}`} aria-label={`View ${formatCourseTitle(course)}`}>

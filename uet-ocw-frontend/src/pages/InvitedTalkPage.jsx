@@ -164,7 +164,7 @@ export default function InvitedTalkPage() {
         {error && <div className="alert-box">{error}</div>}
 
         {loading ? (
-          <section className="course-grid" aria-label="Loading tech talks">
+          <section className="course-grid compact-card-grid" aria-label="Loading tech talks">
             {[1, 2, 3].map((item) => (
               <article key={item} className="course-card skeleton-card" aria-hidden="true">
                 <div className="skeleton-media" />
@@ -188,7 +188,7 @@ export default function InvitedTalkPage() {
             </section>
 
             {filteredTalks.length ? (
-              <section className="course-grid" aria-label="Tech talks">
+              <section className="course-grid compact-card-grid" aria-label="Tech talks">
                 {filteredTalks.map((talk) => (
                   <article key={talk.id} className="course-card research-card">
                     {talk.can_manage && isInstructorMode && (

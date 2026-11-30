@@ -165,7 +165,7 @@ export default function InternshipPage() {
         {error && <div className="alert-box">{error}</div>}
 
         {loading ? (
-          <section className="course-grid" aria-label="Loading skills development programs">
+          <section className="course-grid compact-card-grid" aria-label="Loading skills development programs">
             {[1, 2, 3].map((item) => (
               <article key={item} className="course-card skeleton-card" aria-hidden="true">
                 <div className="skeleton-media" />
@@ -199,7 +199,7 @@ export default function InternshipPage() {
             </section>
 
             {filteredPrograms.length ? (
-              <section className="course-grid" aria-label="Skills development programs">
+              <section className="course-grid compact-card-grid" aria-label="Skills development programs">
                 {filteredPrograms.map((program) => (
                   <article key={program.id} className="course-card">
                     <Link className="course-card-link" to={`/skills-development/${program.id}`} aria-label={`View ${program.title || 'skills development program'}`}>
