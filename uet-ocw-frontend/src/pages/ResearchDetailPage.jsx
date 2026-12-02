@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { useAuth } from '../auth/AuthContext'
 import { fetchJson, fileNameFromUrl, fileUrl } from '../data/api'
 
 export default function ResearchDetailPage() {
+  const { isInstructorMode, isAdmin } = useAuth()
   const { researchId } = useParams()
   const [paper, setPaper] = useState(null)
   const [authors, setAuthors] = useState([])
@@ -141,6 +143,9 @@ export default function ResearchDetailPage() {
             </dl>
 
             <div className="course-quick-actions">
+              {paper.can_manage && (isInstructorMode || isAdmin) && (
+                <Link className="secondary-action-button" to={`/research/${paper.id}/edit`}>Edit research paper</Link>
+              )}
               {paperLink ? (
                 <a className="course-start-button" href={fileUrl(paperLink)} target="_blank" rel="noreferrer">Read paper</a>
               ) : (

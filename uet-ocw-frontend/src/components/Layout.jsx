@@ -20,7 +20,7 @@ export default function Layout({ children }) {
     { to: '/books', label: 'Books' },
     { to: '/skills-development', label: 'Skills Development' },
     { to: '/invited-talks', label: 'Tech Talks' },
-    //{ to: '/research', label: 'Research' },
+    { to: '/research', label: 'Research Papers' },
   ]
 
   const switchViewMode = () => {

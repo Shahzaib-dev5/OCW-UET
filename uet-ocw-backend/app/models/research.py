@@ -29,6 +29,13 @@ class ResearchPaper(db.Model):
         index=True,
     )
 
+    owner_id = db.Column(
+        BigIntegerUnsigned,
+        db.ForeignKey("users.id", name="fk_research_papers_owner", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+
     title = db.Column(
         db.String(500),
         nullable=False,
@@ -102,6 +109,14 @@ class ResearchPaper(db.Model):
         index=True,
     )
 
+    review_status = db.Column(
+        db.String(20),
+        nullable=False,
+        default="PENDING",
+        server_default="PENDING",
+        index=True,
+    )
+
     display_order = db.Column(
         db.Integer,
         default=0,
@@ -123,6 +138,8 @@ class ResearchPaper(db.Model):
         "Department",
         back_populates="research_papers",
     )
+
+    owner = db.relationship("User")
 
     author_links = db.relationship(
         "ResearchPaperAuthor",

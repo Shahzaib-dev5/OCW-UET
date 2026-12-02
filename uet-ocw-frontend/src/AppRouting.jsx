@@ -14,6 +14,7 @@ import InvitedTalkDetailPage from './pages/InvitedTalkDetailPage'
 import InvitedTalkEditorPage from './pages/InvitedTalkEditorPage'
 import ResearchPage from './pages/ResearchPage'
 import ResearchDetailPage from './pages/ResearchDetailPage'
+import ResearchEditorPage from './pages/ResearchEditorPage'
 import AccountPage from './pages/AccountPage'
 import AuthPage from './pages/AuthPage'
 import MyCoursesPage from './pages/MyCoursesPage'
@@ -41,6 +42,8 @@ export default function AppRouting() {
           <Route path="/internships" element={<Navigate to="/skills-development" replace />} />
           <Route path="/internships/:internshipId" element={<LegacySkillsDevelopmentRedirect />} />
           <Route path="/research" element={<ResearchPage />} />
+          <Route path="/research/new" element={<ResearchEditorPage />} />
+          <Route path="/research/:researchId/edit" element={<ResearchEditorPage />} />
           <Route path="/research/:researchId" element={<ResearchDetailPage />} />
           <Route path="/login" element={<AuthPage mode="login" />} />
           <Route path="/signup" element={<AuthPage mode="signup" />} />

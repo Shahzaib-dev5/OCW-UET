@@ -10,7 +10,7 @@ from app.extensions import db
 from app.models.department import Department
 from app.models.media import MediaFile
 from app.models.research import ResearchPaper, ResearchStatus
-from app.services.authz import ADMIN, current_user, require_roles
+from app.services.authz import current_user, is_admin, is_approved_instructor, is_course_reviewer
 from app.services.file_service import save_uploaded_file
 
 
@@ -25,7 +25,7 @@ research_bp = Blueprint(
 def get_research_papers():
     try:
         papers = db.session.scalars(
-            select(ResearchPaper).order_by(ResearchPaper.display_order, ResearchPaper.id)
+            _visible_papers_query().order_by(ResearchPaper.display_order, ResearchPaper.id)
         ).all()
     except OperationalError:
         db.session.rollback()
@@ -46,7 +46,7 @@ def get_research_by_department(department_id):
             return _error("Department not found", 404)
         
         papers = db.session.scalars(
-            select(ResearchPaper)
+            _visible_papers_query()
             .where(ResearchPaper.department_id == department_id)
             .order_by(ResearchPaper.display_order, ResearchPaper.id)
         ).all()
@@ -70,6 +70,8 @@ def get_research_paper(research_id):
 
     if paper is None:
         return _error("Research paper not found", 404)
+    if not _can_view_paper(paper):
+        return _error("Research paper is awaiting admin approval", 404)
 
     return jsonify({
         "status": "success",
@@ -78,8 +80,12 @@ def get_research_paper(research_id):
 
 
 @research_bp.route("", methods=["POST"])
-@require_roles(ADMIN)
 def create_research_paper():
+    user = current_user()
+    if user is None:
+        return _error("Authentication required. Send Authorization: Bearer <token>", 401)
+    if not is_admin(user) and not is_approved_instructor(user):
+        return _error("Only admin or approved instructors can create research papers", 403)
     payload, error = _get_payload()
     if error:
         return error
@@ -92,7 +98,12 @@ def create_research_paper():
     if error:
         return error
 
+    if not is_admin(user):
+        values["owner_id"] = user.id
+        values["status"] = ResearchStatus.DRAFT
     paper = ResearchPaper(**values)
+    if is_admin(user) and paper.status == ResearchStatus.PUBLISHED:
+        paper.review_status = "APPROVED"
     db.session.add(paper)
     try:
         db.session.commit()
@@ -107,11 +118,12 @@ def create_research_paper():
 
 
 @research_bp.route("/<int:research_id>", methods=["PUT", "PATCH"])
-@require_roles(ADMIN)
 def update_research_paper(research_id):
     paper = db.session.get(ResearchPaper, research_id)
     if paper is None:
         return _error("Research paper not found", 404)
+    if not _can_manage_paper(paper):
+        return _error("Only admin or the approved paper owner can update this research paper", 403)
 
     payload, error = _get_payload()
     if error:
@@ -125,8 +137,13 @@ def update_research_paper(research_id):
     if error:
         return error
 
+    if not is_admin(current_user()):
+        values["status"] = ResearchStatus.DRAFT
+        paper.review_status = "PENDING"
     for field, value in values.items():
         setattr(paper, field, value)
+    if is_admin(current_user()) and "status" in values:
+        paper.review_status = "APPROVED" if paper.status == ResearchStatus.PUBLISHED else "PENDING"
 
     try:
         db.session.commit()
@@ -141,11 +158,12 @@ def update_research_paper(research_id):
 
 
 @research_bp.route("/<int:research_id>", methods=["DELETE"])
-@require_roles(ADMIN)
 def delete_research_paper(research_id):
     paper = db.session.get(ResearchPaper, research_id)
     if paper is None:
         return _error("Research paper not found", 404)
+    if not _can_manage_paper(paper):
+        return _error("Only admin or the approved paper owner can delete this research paper", 403)
 
     db.session.delete(paper)
     try:
@@ -344,6 +362,7 @@ def _serialize_research_paper(paper):
     return {
         "id": paper.id,
         "department_id": paper.department_id,
+        "owner_id": paper.owner_id,
         "department": _serialize_department(department) if department else None,
         "title": paper.title,
         "abstract": paper.abstract,
@@ -358,10 +377,33 @@ def _serialize_research_paper(paper):
         "paper_url": paper.paper_url,
         "pdf_url": paper.pdf_url,
         "status": paper.status.value if paper.status is not None else None,
+        "review_status": paper.review_status,
+        "can_manage": _can_manage_paper(paper),
         "display_order": paper.display_order,
         "created_at": paper.created_at.isoformat() if paper.created_at else None,
         "updated_at": paper.updated_at.isoformat() if paper.updated_at else None,
     }
+
+
+def _visible_papers_query():
+    query = select(ResearchPaper)
+    user = current_user()
+    if user is not None and is_course_reviewer(user):
+        return query
+    if user is not None and is_approved_instructor(user):
+        return query.where(
+            (ResearchPaper.status == ResearchStatus.PUBLISHED) | (ResearchPaper.owner_id == user.id)
+        )
+    return query.where(ResearchPaper.status == ResearchStatus.PUBLISHED)
+
+
+def _can_manage_paper(paper):
+    user = current_user()
+    return bool(user and (is_admin(user) or (is_approved_instructor(user) and paper.owner_id == user.id)))
+
+
+def _can_view_paper(paper):
+    return paper.status == ResearchStatus.PUBLISHED or _can_manage_paper(paper) or is_course_reviewer()
 
 
 def _serialize_department(department):

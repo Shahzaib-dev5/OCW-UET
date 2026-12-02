@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { fetchJson } from '../data/api'
+import { useAuth } from '../auth/AuthContext'
+import { deleteJson, fetchJson } from '../data/api'
 
 export default function ResearchPage() {
+  const { isApprovedInstructor, isInstructorMode, isAdmin } = useAuth()
   const [faculties, setFaculties] = useState([])
   const [departments, setDepartments] = useState([])
   const [researchPapers, setResearchPapers] = useState([])
@@ -13,6 +15,7 @@ export default function ResearchPage() {
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [deletingPaperId, setDeletingPaperId] = useState(null)
 
   useEffect(() => {
     async function loadData() {
@@ -99,8 +102,24 @@ export default function ResearchPage() {
     setSearchTerm('')
   }
 
+  const deletePaper = async (paper) => {
+    if (!window.confirm(`Delete "${paper.title || 'this research paper'}"?`)) return
+    try {
+      setDeletingPaperId(paper.id)
+      setError('')
+      await deleteJson(`/research-papers/${paper.id}`)
+      setResearchPapers((current) => current.filter((item) => item.id !== paper.id))
+    } catch (removeError) {
+      setError(removeError.message || 'Unable to delete the research paper.')
+    } finally {
+      setDeletingPaperId(null)
+    }
+  }
+
+  const canCreatePaper = isAdmin || (isApprovedInstructor && isInstructorMode)
+
   return (
-    <div className="research-page">
+    <div className="course-page research-page">
       <header className="course-hero-strip">
         <div className="container course-hero-inner">
           <div className="course-hero-copy">
@@ -153,7 +172,7 @@ export default function ResearchPage() {
         {error && <div className="alert-box">{error}</div>}
 
         {loading ? (
-          <section className="course-grid" aria-label="Loading research papers">
+          <section className="course-grid compact-card-grid" aria-label="Loading research papers">
             {[1, 2, 3].map((item) => (
               <article key={item} className="course-card skeleton-card" aria-hidden="true">
                 <div className="skeleton-media" />
@@ -181,15 +200,24 @@ export default function ResearchPage() {
                   </button>
                 ))}
               </div>
-              <p className="course-result-count" aria-live="polite">
-                {filteredPapers.length} {filteredPapers.length === 1 ? 'paper' : 'papers'}
-              </p>
+              <div className="books-result-actions">
+                <p className="course-result-count" aria-live="polite">
+                  {filteredPapers.length} {filteredPapers.length === 1 ? 'paper' : 'papers'}
+                </p>
+                {canCreatePaper && <Link className="primary-button small" to="/research/new">+ Add Research Paper</Link>}
+              </div>
             </section>
 
             {filteredPapers.length ? (
-              <section className="course-grid" aria-label="Research papers">
+              <section className="course-grid compact-card-grid" aria-label="Research papers">
                 {filteredPapers.map((paper) => (
                   <article key={paper.id} className="course-card research-card">
+                    {paper.can_manage && (isInstructorMode || isAdmin) && (
+                      <div className="book-card-controls talk-card-controls">
+                        <Link className="lecture-edit-button book-edit-button" to={`/research/${paper.id}/edit`} aria-label={`Edit ${paper.title || 'research paper'}`}><EditIcon /></Link>
+                        <button type="button" className="lecture-delete-button book-delete-button" aria-label={`Delete ${paper.title || 'research paper'}`} disabled={deletingPaperId === paper.id} onClick={() => deletePaper(paper)}><TrashIcon /></button>
+                      </div>
+                    )}
                     <Link className="course-card-link" to={`/research/${paper.id}`} aria-label={`Read ${paper.title || 'research paper'}`}>
                       <div className="course-card-media-wrap">
                         <div className="course-card-media placeholder research-card-media" aria-hidden="true">
@@ -239,6 +267,14 @@ export default function ResearchPage() {
       </main>
     </div>
   )
+}
+
+function EditIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 16 16" focusable="false"><path d="M3 11.5V13h1.5l7.1-7.1-1.5-1.5L3 11.5zM10.8 3.7l1.5 1.5.7-.7a1.05 1.05 0 0 0-1.5-1.5z" /></svg>
+}
+
+function TrashIcon() {
+  return <svg aria-hidden="true" viewBox="0 0 16 16" focusable="false"><path d="M3 4.5h10M6 4.5V3h4v1.5M5 6v6.5h6V6M7 7.5v3.5M9 7.5v3.5" /></svg>
 }
 
 function sortPaperTypes(types) {
