@@ -106,6 +106,11 @@ export default function HomePage() {
             <strong>Research</strong>
             <p>Review academic papers, publications and department research work.</p>
           </Link>
+          <Link className="module-card" to="/invited-talks">
+            <span className="module-card-kicker">Watch</span>
+            <strong>Tech Talks</strong>
+            <p>Explore technical talks, expert presentations and shared event resources.</p>
+          </Link>
           <Link className="module-card" to="/about">
             <span className="module-card-kicker">Our mission</span>
             <strong>About OCW</strong>

@@ -90,6 +90,8 @@ p {
   display: flex;
   align-items: center;
   gap: 14px;
+  color: inherit;
+  text-decoration: none;
 }
 
 .brand-mark {
@@ -849,7 +851,7 @@ p {
 .module-grid {
   display: grid;
   gap: 18px;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 0 auto 42px;
   max-width: 1040px;
 }
