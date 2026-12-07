@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import TitleImageFallback from '../components/TitleImageFallback'
-import { fetchJson, fileUrl } from '../data/api'
+import { deleteJson, fetchJson, fileUrl } from '../data/api'
+import { useAuth } from '../auth/AuthContext'
 
 export default function InternshipPage() {
+  const { isAdmin, isApprovedInstructor, isInstructorMode } = useAuth()
+  const managing = isAdmin || (isApprovedInstructor && isInstructorMode)
+  const [deleting, setDeleting] = useState(null)
   const [faculties, setFaculties] = useState([])
   const [departments, setDepartments] = useState([])
   const [programs, setPrograms] = useState([])
@@ -15,6 +19,19 @@ export default function InternshipPage() {
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+
+  async function deleteProgram(program) {
+    if (!window.confirm(`Delete "${program.title}"?`)) return
+    setDeleting(program.id)
+    try {
+      await deleteJson(`/skills-development/${program.id}`)
+      setPrograms((current) => current.filter(({ id }) => id !== program.id))
+    } catch (error) {
+      setError(error.message)
+    } finally {
+      setDeleting(null)
+    }
+  }
 
   useEffect(() => {
     async function loadData() {
@@ -196,6 +213,7 @@ export default function InternshipPage() {
               <p className="course-result-count" aria-live="polite">
                 {filteredPrograms.length} {filteredPrograms.length === 1 ? 'program' : 'programs'}
               </p>
+              {managing && <Link className="primary-button small" to="/skills-development/new">Add Program</Link>}
             </section>
 
             {filteredPrograms.length ? (
@@ -236,6 +254,12 @@ export default function InternshipPage() {
                         </span>
                       </footer>
                     </Link>
+                    {managing && program.can_manage && (
+                      <div className="course-card-footer book-card-actions">
+                        <Link to={`/skills-development/${program.id}/edit`}>Edit program</Link>
+                        <button type="button" disabled={deleting !== null} onClick={() => deleteProgram(program)}>Delete program</button>
+                      </div>
+                    )}
                   </article>
                 ))}
               </section>

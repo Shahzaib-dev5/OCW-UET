@@ -24,15 +24,16 @@ export async function sendJson(endpoint, { method = 'POST', body, token } = {}) 
 }
 
 export async function sendJsonRaw(endpoint, { method = 'POST', body, token } = {}) {
+  const multipart = body instanceof FormData
   const headers = {
-    'Content-Type': 'application/json',
+    ...(multipart ? {} : { 'Content-Type': 'application/json' }),
     ...authHeader(token),
   }
 
   const response = await fetch(`${API_BASE_URL}/api${endpoint}`, {
     method,
     headers,
-    body: body ? JSON.stringify(body) : undefined,
+    body: multipart ? body : body ? JSON.stringify(body) : undefined,
   })
   const payload = await response.json().catch(() => ({}))
 

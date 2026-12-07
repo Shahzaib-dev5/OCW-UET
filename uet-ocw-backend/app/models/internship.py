@@ -14,6 +14,12 @@ class InternshipStatus(enum.Enum):
 class Internship(db.Model):
     __tablename__ = "internships"
 
+    owner_id = db.Column(
+        BigIntegerUnsigned,
+        db.ForeignKey("users.id", name="fk_internships_owner", ondelete="SET NULL"),
+        index=True,
+    )
+
     id = db.Column(
         BigIntegerUnsigned,
         primary_key=True,

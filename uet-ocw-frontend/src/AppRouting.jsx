@@ -9,6 +9,7 @@ import CourseEditorPage from './pages/CourseEditorPage'
 import BooksPage from './pages/BooksPage'
 import InternshipPage from './pages/InternshipPage'
 import InternshipDetailPage from './pages/InternshipDetailPage'
+import InternshipEditorPage from './pages/InternshipEditorPage'
 import InvitedTalkPage from './pages/InvitedTalkPage'
 import InvitedTalkDetailPage from './pages/InvitedTalkDetailPage'
 import InvitedTalkEditorPage from './pages/InvitedTalkEditorPage'
@@ -34,6 +35,8 @@ export default function AppRouting() {
           <Route path="/courses/:courseId" element={<CourseDetailPage />} />
           <Route path="/books" element={<BooksPage />} />
           <Route path="/skills-development" element={<InternshipPage />} />
+          <Route path="/skills-development/new" element={<InternshipEditorPage key="new" />} />
+          <Route path="/skills-development/:internshipId/edit" element={<InternshipEditorPage />} />
           <Route path="/skills-development/:internshipId" element={<InternshipDetailPage />} />
           <Route path="/invited-talks" element={<InvitedTalkPage />} />
           <Route path="/invited-talks/new" element={<InvitedTalkEditorPage />} />

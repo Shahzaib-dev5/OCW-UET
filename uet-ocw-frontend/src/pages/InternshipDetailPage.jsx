@@ -2,11 +2,14 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import TitleImageFallback from '../components/TitleImageFallback'
-import { fetchJson, fileNameFromUrl, fileUrl, sendJson, viewUrl } from '../data/api'
+import { deleteJson, fetchJson, fileNameFromUrl, fileUrl, sendJson, viewUrl } from '../data/api'
 
 export default function InternshipDetailPage() {
   const { internshipId } = useParams()
-  const { user } = useAuth()
+  const { user, isAdmin, isInstructorMode } = useAuth()
+  const [resourceEditor, setResourceEditor] = useState(null)
+  const [resourceBusy, setResourceBusy] = useState(false)
+  const [resourceError, setResourceError] = useState('')
   const [internship, setInternship] = useState(null)
   const [resources, setResources] = useState([])
   const [loading, setLoading] = useState(true)
@@ -15,6 +18,48 @@ export default function InternshipDetailPage() {
   const [selectedResourceType, setSelectedResourceType] = useState('All')
   const [actionStatus, setActionStatus] = useState('')
   const shareTimerRef = useRef(null)
+
+  const managingResources = internship?.can_manage && (isAdmin || isInstructorMode)
+  const resourceEndpoint = '/skills-development-resources'
+
+  async function saveResource(event) {
+    event.preventDefault()
+    const body = new FormData(event.currentTarget)
+    if (!resourceEditor.id) body.set('internship_id', internshipId)
+    if (!body.get('file')?.size) body.delete('file')
+    setResourceBusy(true)
+    setResourceError('')
+    try {
+      const id = resourceEditor.id
+      const saved = await sendJson(id ? `${resourceEndpoint}/${id}` : resourceEndpoint, {
+        method: id ? 'PATCH' : 'POST', body,
+      })
+      setResources((current) => id ? current.map((item) => item.id === id ? saved : item) : [...current, saved])
+      if (!isAdmin) setInternship((current) => ({ ...current, status: 'DRAFT' }))
+      setSelectedResourceType('All')
+      setResourceEditor(null)
+    } catch (error) {
+      setResourceError(error.message)
+    } finally {
+      setResourceBusy(false)
+    }
+  }
+
+  async function removeResource(resource) {
+    if (!window.confirm(`Delete "${resource.title}"?`)) return
+    setResourceBusy(true)
+    setResourceError('')
+    try {
+      await deleteJson(`${resourceEndpoint}/${resource.id}`)
+      setResources((current) => current.filter(({ id }) => id !== resource.id))
+      if (!isAdmin) setInternship((current) => ({ ...current, status: 'DRAFT' }))
+      setResourceEditor(null)
+    } catch (error) {
+      setResourceError(error.message)
+    } finally {
+      setResourceBusy(false)
+    }
+  }
 
   useEffect(() => {
     async function loadInternship() {
@@ -201,6 +246,30 @@ export default function InternshipDetailPage() {
           )}
 
         <section id="skills-resources" className="skills-info-card">
+          {managingResources && (
+            <button type="button" className="primary-button small" disabled={resourceBusy}
+              onClick={() => setResourceEditor({})}>Add Resource</button>
+          )}
+          {resourceError && <p className="alert-box" role="alert">{resourceError}</p>}
+          {managingResources && resourceEditor && (
+            <form key={resourceEditor.id || 'new'} className="resource-form course-editor-form" onSubmit={saveResource}>
+              <h3 className="wide">{resourceEditor.id ? 'Edit resource' : 'Add resource'}</h3>
+              <label className="field-label">Title<input name="title" required defaultValue={resourceEditor.title} /></label>
+              <label className="field-label">Type
+                <select name="resource_type" defaultValue={resourceEditor.resource_type || 'DOCUMENT'}>
+                  {['PDF', 'DOCUMENT', 'VIDEO', 'LINK', 'IMAGE', 'OTHER'].map((type) => <option key={type}>{type}</option>)}
+                </select>
+              </label>
+              <label className="field-label wide">Description<textarea name="description" defaultValue={resourceEditor.description} /></label>
+              <label className="field-label">External link<input name="external_url" type="url" defaultValue={resourceEditor.external_url} /></label>
+              <label className="field-label">{resourceEditor.file_url ? 'Replace file' : 'Upload file'}<input type="file" name="file" /></label>
+              {!isAdmin && <p className="wide">Resource changes send the program back to draft for admin review.</p>}
+              <div className="form-actions">
+                <button className="primary-button small" disabled={resourceBusy}>{resourceBusy ? 'Saving…' : 'Save Resource'}</button>
+                <button type="button" className="secondary-action-button" disabled={resourceBusy} onClick={() => setResourceEditor(null)}>Cancel</button>
+              </div>
+            </form>
+          )}
           <div className="skills-card-heading">
             <h2>Resources</h2>
             <span>{formatFileCount(filteredResources.length)}</span>
@@ -237,6 +306,10 @@ export default function InternshipDetailPage() {
                     <p>{resourceMeta(resource)}</p>
                   </div>
                   <div className="skills-resource-actions">
+                    {managingResources && <>
+                      <button type="button" disabled={resourceBusy} onClick={() => setResourceEditor(resource)}>Edit</button>
+                      <button type="button" disabled={resourceBusy} onClick={() => removeResource(resource)}>Delete</button>
+                    </>}
                     {resourceUrl(resource) && (
                       <a href={resource.file_url ? viewUrl(resource.file_url) : resourceUrl(resource)} target="_blank" rel="noreferrer" aria-label={`View ${resource.title}`}>
                         <ActionIcon name="view" />

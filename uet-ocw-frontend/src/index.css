@@ -2266,6 +2266,16 @@ p {
   aspect-ratio: 16 / 8;
 }
 
+.skills-development-page .course-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.skills-development-page .course-card-link {
+  flex: 1;
+  height: auto;
+}
+
 .skills-development-page .course-card-media.placeholder span {
   width: 38px;
   height: 38px;

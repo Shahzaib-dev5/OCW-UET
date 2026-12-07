@@ -8,7 +8,16 @@ from app.extensions import db
 from app.models.department import Department
 from app.models.course import AccessLevel
 from app.models.internship import Internship, InternshipStatus
-from app.services.authz import ADMIN, require_roles
+from app.services.authz import current_user, is_admin, is_approved_instructor
+
+
+def _can_manage(program):
+    user = current_user()
+    return bool(user and (is_admin(user) or (is_approved_instructor(user) and program.owner_id == user.id)))
+
+
+def _can_view(program):
+    return program.status != InternshipStatus.DRAFT or _can_manage(program)
 
 
 internships_bp = Blueprint(
@@ -37,7 +46,7 @@ def get_internships():
 
     return jsonify({
         "status": "success",
-        "data": [_serialize_internship(internship) for internship in internships]
+        "data": [_serialize_internship(internship) for internship in internships if _can_view(internship)]
     })
 
 
@@ -61,7 +70,7 @@ def get_internships_by_department(department_id):
 
     return jsonify({
         "status": "success",
-        "data": [_serialize_internship(internship) for internship in internships]
+        "data": [_serialize_internship(internship) for internship in internships if _can_view(internship)]
     })
 
 
@@ -74,7 +83,7 @@ def get_internship(internship_id):
         db.session.rollback()
         return _error("Database is unavailable. Check your database settings", 503)
 
-    if internship is None:
+    if internship is None or not _can_view(internship):
         return _error("Skills development program not found", 404)
 
     return jsonify({
@@ -85,8 +94,12 @@ def get_internship(internship_id):
 
 @skills_development_bp.route("", methods=["POST"])
 @internships_bp.route("", methods=["POST"])
-@require_roles(ADMIN)
 def create_internship():
+    user = current_user()
+    if user is None:
+        return _error("Authentication required", 401)
+    if not (is_admin(user) or is_approved_instructor(user)):
+        return _error("Only admins and approved instructors can add programs", 403)
     payload, error = _get_payload()
     if error:
         return error
@@ -95,6 +108,8 @@ def create_internship():
     if error:
         return error
 
+    if not is_admin(user):
+        values.update(owner_id=user.id, status=InternshipStatus.DRAFT)
     internship = Internship(**values)
     db.session.add(internship)
     try:
@@ -111,12 +126,13 @@ def create_internship():
 
 @skills_development_bp.route("/<int:internship_id>", methods=["PUT", "PATCH"])
 @internships_bp.route("/<int:internship_id>", methods=["PUT", "PATCH"])
-@require_roles(ADMIN)
 def update_internship(internship_id):
     internship = db.session.get(Internship, internship_id)
     if internship is None:
         return _error("Skills development program not found", 404)
 
+    if not _can_manage(internship):
+        return _error("Only admins and the approved program owner can edit this program", 403)
     payload, error = _get_payload()
     if error:
         return error
@@ -125,6 +141,8 @@ def update_internship(internship_id):
     if error:
         return error
 
+    if not is_admin(current_user()):
+        values["status"] = InternshipStatus.DRAFT
     for field, value in values.items():
         setattr(internship, field, value)
 
@@ -142,12 +160,13 @@ def update_internship(internship_id):
 
 @skills_development_bp.route("/<int:internship_id>", methods=["DELETE"])
 @internships_bp.route("/<int:internship_id>", methods=["DELETE"])
-@require_roles(ADMIN)
 def delete_internship(internship_id):
     internship = db.session.get(Internship, internship_id)
     if internship is None:
         return _error("Skills development program not found", 404)
 
+    if not _can_manage(internship):
+        return _error("Only admins and the approved program owner can delete this program", 403)
     db.session.delete(internship)
     try:
         db.session.commit()
@@ -198,9 +217,9 @@ def _validated_values(payload, require_required_fields):
             if field not in payload:
                 return None, _error(f"{field} is required", 400)
 
-    if "department_id" in payload and payload["department_id"] is not None:
-        if not isinstance(payload["department_id"], int) or payload["department_id"] <= 0:
-            return None, _error("department_id must be a positive integer or null", 400)
+    if "department_id" in payload:
+        if type(payload["department_id"]) is not int or payload["department_id"] <= 0:
+            return None, _error("department_id must be a positive integer", 400)
         if db.session.get(Department, payload["department_id"]) is None:
             return None, _error("Department not found", 404)
 
@@ -287,6 +306,7 @@ def _serialize_internship(internship):
         "start_date": internship.start_date.isoformat() if internship.start_date else None,
         "end_date": internship.end_date.isoformat() if internship.end_date else None,
         "status": internship.status.value if internship.status is not None else None,
+        "can_manage": _can_manage(internship),
         "display_order": internship.display_order,
         "created_at": internship.created_at.isoformat() if internship.created_at else None,
         "updated_at": internship.updated_at.isoformat() if internship.updated_at else None,

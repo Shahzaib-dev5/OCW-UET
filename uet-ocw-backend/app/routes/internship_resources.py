@@ -8,7 +8,14 @@ from sqlalchemy.exc import IntegrityError, OperationalError
 from app.extensions import db
 from app.models.internship import Internship
 from app.models.internship_resource import InternshipResource, InternshipResourceType
-from app.services.authz import ADMIN, can_view_skill_learning, enrollment_status_for, require_roles
+from app.routes.internships import _can_manage
+from app.services.authz import can_view_skill_learning, current_user, enrollment_status_for, is_admin
+from app.models.internship import InternshipStatus
+
+
+def _editable_program(program_id):
+    program = db.session.get(Internship, program_id) if program_id else None
+    return program if program and _can_manage(program) else None
 from app.services.file_service import save_uploaded_file
 
 
@@ -84,7 +91,6 @@ def get_internship_resource(resource_id):
 
 @skills_development_resources_bp.route("", methods=["POST"])
 @internship_resources_bp.route("", methods=["POST"])
-@require_roles(ADMIN)
 def create_internship_resource():
     payload, uploaded_file, error = _get_payload()
     if error:
@@ -93,7 +99,10 @@ def create_internship_resource():
     values, error = _validated_values(payload, require_required_fields=True)
     if error:
         return error
-    upload_result, error = _save_resource_file(uploaded_file, values["internship_id"])
+    program = _editable_program(values.get("internship_id"))
+    if program is None:
+        return _error("Only admins and approved program owners can add resources", 403)
+    upload_result, error = _save_resource_file(uploaded_file, program.id)
     if error:
         return error
     if upload_result:
@@ -101,6 +110,8 @@ def create_internship_resource():
 
     resource = InternshipResource(**values)
     db.session.add(resource)
+    if not is_admin(current_user()):
+        program.status = InternshipStatus.DRAFT
     try:
         db.session.commit()
     except IntegrityError:
@@ -115,12 +126,14 @@ def create_internship_resource():
 
 @skills_development_resources_bp.route("/<int:resource_id>", methods=["PUT", "PATCH"])
 @internship_resources_bp.route("/<int:resource_id>", methods=["PUT", "PATCH"])
-@require_roles(ADMIN)
 def update_internship_resource(resource_id):
     resource = db.session.get(InternshipResource, resource_id)
     if resource is None:
         return _error("Skills development resource not found", 404)
 
+    program = _editable_program(resource.internship_id)
+    if program is None:
+        return _error("Only admins and approved program owners can edit resources", 403)
     payload, uploaded_file, error = _get_payload()
     if error:
         return error
@@ -129,6 +142,8 @@ def update_internship_resource(resource_id):
     if error:
         return error
     target_internship_id = values.get("internship_id", resource.internship_id)
+    if target_internship_id != program.id and not is_admin(current_user()):
+        return _error("Only admins can move resources between programs", 403)
     upload_result, error = _save_resource_file(uploaded_file, target_internship_id)
     if error:
         return error
@@ -137,6 +152,8 @@ def update_internship_resource(resource_id):
 
     for field, value in values.items():
         setattr(resource, field, value)
+    if not is_admin(current_user()):
+        program.status = InternshipStatus.DRAFT
 
     try:
         db.session.commit()
@@ -152,13 +169,17 @@ def update_internship_resource(resource_id):
 
 @skills_development_resources_bp.route("/<int:resource_id>", methods=["DELETE"])
 @internship_resources_bp.route("/<int:resource_id>", methods=["DELETE"])
-@require_roles(ADMIN)
 def delete_internship_resource(resource_id):
     resource = db.session.get(InternshipResource, resource_id)
     if resource is None:
         return _error("Skills development resource not found", 404)
 
+    program = _editable_program(resource.internship_id)
+    if program is None:
+        return _error("Only admins and approved program owners can delete resources", 403)
     db.session.delete(resource)
+    if not is_admin(current_user()):
+        program.status = InternshipStatus.DRAFT
     try:
         db.session.commit()
     except IntegrityError:

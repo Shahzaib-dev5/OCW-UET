@@ -7,7 +7,7 @@ from sqlalchemy import exists, select
 from app.extensions import db
 from app.models.course import AccessLevel, Course, CourseStatus
 from app.models.enrollment import ApplicationStatus, CourseEnrollment, CourseTeachingApplication, ResourceEnrollment, ResourceType
-from app.models.internship import Internship
+from app.models.internship import Internship, InternshipStatus
 from app.models.resource import CourseResource
 from app.models.user import User
 
@@ -227,6 +227,9 @@ def can_view_skill_learning(skill_id):
     skill = db.session.get(Internship, skill_id)
     if skill is None:
         return False
+    if skill.status == InternshipStatus.DRAFT:
+        user = current_user()
+        return bool(user and (is_admin(user) or (is_approved_instructor(user) and skill.owner_id == user.id)))
     if _access_value(skill.access_level) == AccessLevel.PUBLIC.value:
         return True
     user = current_user()
