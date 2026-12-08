@@ -1,10 +1,13 @@
+import csv
+import io
 import os
+from urllib.parse import urlsplit
 from datetime import date
 from pathlib import Path
 
 from flask import Blueprint, jsonify, request
 from sqlalchemy import select
-from sqlalchemy.exc import IntegrityError, OperationalError
+from sqlalchemy.exc import DataError, IntegrityError, OperationalError
 
 from app.extensions import db
 from app.models.department import Department
@@ -117,6 +120,67 @@ def create_research_paper():
     }), 201
 
 
+@research_bp.post("/import-csv")
+def import_research_csv():
+    user = current_user()
+    if user is None:
+        return _error("Authentication required", 401)
+    if not is_admin(user):
+        return _error("Only admins can import research papers", 403)
+    upload = request.files.get("file")
+    if upload is None:
+        return _error("Select a CSV file", 400)
+    raw = upload.stream.read(2 * 1024 * 1024 + 1)
+    if len(raw) > 2 * 1024 * 1024:
+        return _error("CSV must be 2 MB or smaller", 400)
+    papers = []
+    try:
+        reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig"), newline=""), strict=True)
+        headers = [name.strip() for name in reader.fieldnames or []]
+        if len(headers) != len(set(headers)) or not {"title", "department_id"} <= set(headers):
+            return _error("CSV requires unique column names including title and department_id", 400)
+        unknown = set(headers) - _RESEARCH_FIELDS
+        if unknown:
+            return _error(f"Unknown columns: {', '.join(sorted(unknown))}", 400)
+        reader.fieldnames = headers
+        for row in reader:
+            if None in row or any(value is None for value in row.values()):
+                return _error(f"CSV line {reader.line_num}: incorrect number of columns", 400)
+            payload = {key: value.strip() for key, value in row.items() if value.strip()}
+            if not payload:
+                continue
+            for field in ("paper_url", "pdf_url", "external_url"):
+                if field in payload and not _is_web_url(payload[field]):
+                    return _error(f"CSV line {reader.line_num}: {field} must be an HTTP or HTTPS URL", 400)
+            payload.setdefault("status", "DRAFT")
+            values, error = _validated_values(payload, require_required_fields=True)
+            if error:
+                return _error(f"CSV line {reader.line_num}: {error[0].get_json()['message']}", 400)
+            papers.append(ResearchPaper(
+                **values,
+                review_status="APPROVED" if values["status"] == ResearchStatus.PUBLISHED else "PENDING",
+            ))
+    except (UnicodeDecodeError, csv.Error):
+        return _error("Upload a valid UTF-8 CSV file", 400)
+    if not papers:
+        return _error("CSV contains no research papers", 400)
+    db.session.add_all(papers)
+    try:
+        db.session.commit()
+    except (IntegrityError, DataError):
+        db.session.rollback()
+        return _error("Import failed. Check field lengths and values. No rows were saved.", 400)
+    return jsonify(status="success", data={"imported": len(papers)}), 201
+
+
+def _is_web_url(value):
+    try:
+        parsed = urlsplit(value)
+        return parsed.scheme in {"http", "https"} and bool(parsed.hostname)
+    except ValueError:
+        return False
+
+
 @research_bp.route("/<int:research_id>", methods=["PUT", "PATCH"])
 def update_research_paper(research_id):
     paper = db.session.get(ResearchPaper, research_id)
@@ -191,6 +255,7 @@ _RESEARCH_FIELDS = {
     "doi",
     "keywords",
     "paper_url",
+    "external_url",
     "pdf_url",
     "status",
     "display_order",
@@ -252,10 +317,15 @@ def _validated_values(payload, require_required_fields):
         "doi",
         "keywords",
         "paper_url",
+        "external_url",
         "pdf_url",
     ]:
         if field_name in values and values[field_name] is not None and not isinstance(values[field_name], str):
             return None, _error(f"{field_name} must be a string or null", 400)
+
+    external_url = values.get("external_url")
+    if external_url is not None and (len(external_url) > 1000 or not _is_web_url(external_url)):
+        return None, _error("external_url must be an HTTP or HTTPS URL of at most 1000 characters", 400)
 
     if "publication_year" in values and values["publication_year"] is not None:
         if not isinstance(values["publication_year"], int):
@@ -375,6 +445,7 @@ def _serialize_research_paper(paper):
         "doi": paper.doi,
         "keywords": paper.keywords,
         "paper_url": paper.paper_url,
+        "external_url": paper.external_url,
         "pdf_url": paper.pdf_url,
         "status": paper.status.value if paper.status is not None else None,
         "review_status": paper.review_status,

@@ -94,6 +94,8 @@ class ResearchPaper(db.Model):
         nullable=True,
     )
 
+    external_url = db.Column(db.String(1000), nullable=True)
+
     pdf_url = db.Column(
         db.String(1000),
         nullable=True,

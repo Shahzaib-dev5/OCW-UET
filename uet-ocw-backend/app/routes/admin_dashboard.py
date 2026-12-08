@@ -706,6 +706,7 @@ ADMIN_DASHBOARD_HTML = """
                 </label>
                 <label>Upload PDF<input name="pdf_file" type="file" accept="application/pdf,.pdf" /></label>
                 <label>Link<input name="paper_url" placeholder="https://example.com/paper" /></label>
+                <label>Research platform link<input type="url" name="external_url" placeholder="https://scholar.google.com/..." /></label>
                 <label class="full">Authors name<input name="authors" placeholder="Separate more than one author by comma" /></label>
                 <label>DOI<input name="doi" /></label>
                 <label>Journal or conference title<input name="publication_title" /></label>
@@ -719,8 +720,14 @@ ADMIN_DASHBOARD_HTML = """
               <div class="panel-head">
                 <h2>Research papers</h2>
                 <button class="btn" type="button" data-add-form="researchForm" data-title-id="researchFormTitle" data-title-text="Add research paper" onclick="openAddForm('researchForm', 'researchFormTitle', 'Add research paper')">Add research paper</button>
+                <form id="researchCsvForm">
+                  <label>Research papers CSV<input name="file" type="file" accept=".csv,text/csv" required /></label>
+                  <button class="btn" type="submit">Import CSV</button>
+                  <p>Use the CSV template. Blank status saves a draft.</p>
+                  <p id="researchCsvResult" role="status"></p>
+                </form>
               </div>
-              <div class="table-wrap"><table><thead><tr><th>ID</th><th>Title</th><th>Department</th><th>Date</th><th>Paper</th><th>Status</th><th>Actions</th></tr></thead><tbody id="researchBody"></tbody></table></div>
+              <div class="table-wrap"><table><thead><tr><th>ID</th><th>Title</th><th>Department</th><th>Date</th><th>Paper</th><th>Research platform</th><th>Status</th><th>Actions</th></tr></thead><tbody id="researchBody"></tbody></table></div>
             </div>
           </div>
         </section>
@@ -926,6 +933,30 @@ ADMIN_DASHBOARD_HTML = """
     $("internshipForm").addEventListener("submit", (event) => submitJsonWithThumbnail(event, "/api/skills-development", "skills-development/thumbnails", "internshipFormTitle", "Add skills development program"));
     $("invitedTalkForm").addEventListener("submit", submitInvitedTalk);
     $("researchForm").addEventListener("submit", submitResearchPaper);
+    $("researchCsvForm").addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const form = event.currentTarget;
+      const button = form.querySelector("button[type=submit]");
+      const result = $("researchCsvResult");
+      button.disabled = true;
+      result.textContent = "Importing research papers…";
+      try {
+        const response = await fetch("/api/research-papers/import-csv", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token()}` },
+          body: new FormData(form),
+        });
+        const data = parseResponse(await response.text());
+        if (!response.ok) throw new Error(data.message || "Import failed");
+        result.textContent = `Imported ${data.data.imported} research papers.`;
+        form.reset();
+        await loadAll();
+      } catch (error) {
+        result.textContent = error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
     $("lectureForm").addEventListener("submit", submitLecture);
     $("resourceForm").addEventListener("submit", submitCourseResource);
     $("uploadForm").addEventListener("submit", uploadFile);
@@ -1487,6 +1518,7 @@ ADMIN_DASHBOARD_HTML = """
           <td>${item.department_id || ""}</td>
           <td>${item.publication_date || item.publication_year || ""}</td>
           <td>${paperLink(item)}</td>
+          <td>${item.external_url ? `<a href="${escapeHtml(item.external_url)}" target="_blank" rel="noopener noreferrer">Open link</a>` : ""}</td>
           <td>${badge(item.status)}</td>
           <td>
             <button class="btn secondary mini" onclick="editResearchPaper(${item.id})">Edit</button>
@@ -1716,6 +1748,7 @@ ADMIN_DASHBOARD_HTML = """
         "publication_type",
         "status",
         "paper_url",
+        "external_url",
         "authors",
         "doi",
         "keywords",
