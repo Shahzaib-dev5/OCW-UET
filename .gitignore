@@ -28,7 +28,8 @@ __pycache__/
 # Runtime uploads and generated media
 uploads/
 uet-ocw-backend/uploads/
-
+tmp/
+output/
 # Logs
 logs/
 *.log

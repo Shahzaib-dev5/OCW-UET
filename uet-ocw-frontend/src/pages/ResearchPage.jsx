@@ -117,6 +117,7 @@ export default function ResearchPage() {
   }
 
   const canCreatePaper = isAdmin || (isApprovedInstructor && isInstructorMode)
+  const showManagementActions = isInstructorMode || isAdmin
 
   return (
     <div className="course-page research-page">
@@ -172,18 +173,7 @@ export default function ResearchPage() {
         {error && <div className="alert-box">{error}</div>}
 
         {loading ? (
-          <section className="course-grid compact-card-grid" aria-label="Loading research papers">
-            {[1, 2, 3].map((item) => (
-              <article key={item} className="course-card skeleton-card" aria-hidden="true">
-                <div className="skeleton-media" />
-                <div className="course-card-body">
-                  <span className="skeleton-line wide" />
-                  <span className="skeleton-line" />
-                  <span className="skeleton-line short" />
-                </div>
-              </article>
-            ))}
-          </section>
+          <div className="loading-box" role="status">Loading research papers…</div>
         ) : (
           <>
             <section className="course-results-bar" aria-label="Research filters and result count">
@@ -209,50 +199,44 @@ export default function ResearchPage() {
             </section>
 
             {filteredPapers.length ? (
-              <section className="course-grid compact-card-grid" aria-label="Research papers">
-                {filteredPapers.map((paper) => (
-                  <article key={paper.id} className="course-card research-card">
-                    {paper.can_manage && (isInstructorMode || isAdmin) && (
-                      <div className="book-card-controls talk-card-controls">
-                        <Link className="lecture-edit-button book-edit-button" to={`/research/${paper.id}/edit`} aria-label={`Edit ${paper.title || 'research paper'}`}><EditIcon /></Link>
-                        <button type="button" className="lecture-delete-button book-delete-button" aria-label={`Delete ${paper.title || 'research paper'}`} disabled={deletingPaperId === paper.id} onClick={() => deletePaper(paper)}><TrashIcon /></button>
-                      </div>
-                    )}
-                    <Link className="course-card-link" to={`/research/${paper.id}`} aria-label={`Read ${paper.title || 'research paper'}`}>
-                      <div className="course-card-media-wrap">
-                        <div className="course-card-media placeholder research-card-media" aria-hidden="true">
-                          <span>{paper.title?.slice(0, 2).toUpperCase() || 'RP'}</span>
-                        </div>
-                        <span className="course-type-badge">{getPaperType(paper)}</span>
-                      </div>
+              <ol className="research-paper-list" role="list" aria-label="Research papers">
+                {filteredPapers.map((paper, index) => {
+                  const title = paper.title || 'Untitled research paper'
+                  const detailsPath = `/research/${paper.id}`
+                  const year = paper.publication_year || paper.publication_date?.slice(0, 4)
 
-                      <div className="course-card-body">
-                        <h3>{paper.title || 'Untitled research paper'}</h3>
-                        <div className={paper.authors ? 'teacher-strip compact' : 'teacher-strip compact missing'}>
-                          <span className="teacher-avatar">{initials(paper.authors || paper.title)}</span>
-                          <span>{paper.authors || 'Authors not specified'}</span>
-                        </div>
-                        <p className={getPaperSummary(paper) ? 'course-card-description' : 'course-card-description empty'}>
-                          {getPaperSummary(paper) || 'No abstract available'}
-                        </p>
+                  return (
+                    <li key={paper.id} className="research-paper-row">
+                      <span className="research-paper-number" aria-hidden="true">{index + 1}</span>
+                      <Link className="research-paper-title" to={detailsPath}>{title}</Link>
+                      <span className="research-paper-authors">
+                        <svg aria-hidden="true" viewBox="0 0 16 16" focusable="false">
+                          <circle cx="6" cy="5" r="2" />
+                          <path d="M2 13v-1a3 3 0 0 1 3-3h2a3 3 0 0 1 3 3v1H2Zm9-10a2 2 0 0 1 0 4m.5 2a3 3 0 0 1 2.5 3v1h-2" />
+                        </svg>
+                        <span>{paper.authors || 'Authors not specified'}</span>
+                      </span>
+                      <div className="research-paper-meta">
+                        <span className="research-paper-year">{year || 'Year unknown'}</span>
+                        <span className="research-paper-type">{getPaperType(paper)}</span>
                       </div>
-
-                      <footer className="course-card-footer">
-                        <div className="course-card-meta" aria-label="Research paper facts">
-                          <span>{paper.publication_year || 'Year unknown'}</span>
-                          <span>{paper.status || 'Published'}</span>
-                        </div>
-                        <span className="course-view-link">
-                          Read paper
+                      <div className="research-paper-actions">
+                        {paper.can_manage && showManagementActions && (
+                          <div className="research-paper-management">
+                            <Link className="lecture-edit-button book-edit-button" to={`${detailsPath}/edit`} aria-label={`Edit ${title}`}><EditIcon /></Link>
+                            <button type="button" className="lecture-delete-button book-delete-button" aria-label={`Delete ${title}`} disabled={deletingPaperId === paper.id} onClick={() => deletePaper(paper)}><TrashIcon /></button>
+                          </div>
+                        )}
+                        <Link className="research-paper-arrow" to={detailsPath} aria-label={`View details for ${title}`}>
                           <svg aria-hidden="true" viewBox="0 0 16 16" focusable="false">
-                            <path d="M6 3.5 10.5 8 6 12.5" />
+                            <path d="M8.5 3H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1V7.5M10 2.5h3.5V6m0-3.5L7.5 8.5" />
                           </svg>
-                        </span>
-                      </footer>
-                    </Link>
-                  </article>
-                ))}
-              </section>
+                        </Link>
+                      </div>
+                    </li>
+                  )
+                })}
+              </ol>
             ) : (
               <section className="course-empty-state" aria-live="polite">
                 <h3>No research papers match your search</h3>
@@ -293,29 +277,10 @@ function getPaperType(paper) {
   return titleCaseText(paper.publication_type || 'Publication')
 }
 
-function getPaperSummary(paper) {
-  return stripHtml(paper.abstract || '')
-}
-
-function stripHtml(value) {
-  return String(value || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
-}
-
 function titleCaseText(value) {
   return String(value || '')
     .trim()
     .replace(/[_-]+/g, ' ')
     .toLowerCase()
     .replace(/\b\w/g, (letter) => letter.toUpperCase())
-}
-
-function initials(name) {
-  const value = String(name || '').trim()
-  if (!value) return 'RP'
-  return value
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join('')
 }

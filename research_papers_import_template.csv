@@ -1,0 +1,2 @@
+department_id,title,authors,abstract,publication_type,journal_name,conference_name,publication_date,publication_year,doi,keywords,paper_url,pdf_url,status,display_order
+12,"Sample paper title","First Author, Second Author","Sample abstract.",Journal,"Sample Journal",,2025-06-15,2025,,"machine learning, forecasting",https://example.com/paper,https://example.com/paper.pdf,PUBLISHED,1
