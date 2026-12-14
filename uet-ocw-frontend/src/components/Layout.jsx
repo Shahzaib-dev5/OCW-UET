@@ -67,11 +67,11 @@ export default function Layout({ children }) {
     <div className="site-shell">
       <header className="site-header">
         <div className="container nav-bar">
-          <NavLink className="brand-wrap" to="/" aria-label="UET Lahore Open Courseware home" onClick={closeMenus}>
+          <NavLink className="brand-wrap" to="/" aria-label="UET Lahore Knowledge Bank / Open Courseware home" onClick={closeMenus}>
             <img className="brand-mark" src={uetLogo} alt="UET Lahore logo" />
             <div className="brand-name">
               <small>UET Lahore</small>
-              <h1>Open Courseware</h1>
+              <h1>Knowledge Bank / Open Courseware</h1>
             </div>
           </NavLink>
 
