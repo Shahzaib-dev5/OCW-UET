@@ -5172,6 +5172,43 @@ img.course-details-image-preview {
   border: 1px solid #d9d9d9;
 }
 
+.pdf-preview {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.pdf-preview-controls {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px;
+  background: var(--uet-surface);
+  border: 1px solid var(--uet-line);
+  border-radius: 8px;
+}
+
+.pdf-preview-controls button {
+  min-height: 44px;
+}
+
+.pdf-preview-controls button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.pdf-preview canvas:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fff;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+}
+
 .preview-progress {
   display: grid;
   gap: 0.7rem;

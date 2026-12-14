@@ -12,6 +12,7 @@
   "dependencies": {
     "dompurify": "^3.5.0",
     "mammoth": "^1.13.0",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
     "react-router-dom": "^7.18.3"

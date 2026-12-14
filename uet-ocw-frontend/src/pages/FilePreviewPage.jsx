@@ -1,16 +1,24 @@
 import { useEffect, useState } from 'react'
 import DOMPurify from 'dompurify'
 import mammoth from 'mammoth/mammoth.browser'
+import { useSearchParams } from 'react-router-dom'
+import PdfPreview from '../components/PdfPreview'
 import { authenticatedUploadHeaders, fileNameFromUrl, wordPreviewUrl } from '../data/api'
 import { readWordPreview } from '../data/readWordPreview'
 
 const WORD_DOCUMENT = /\.(docx)(?:[?#]|$)/i
+const INITIAL_PREVIEW = {
+  loading: true, error: '', html: '', objectUrl: '', pdf: null, type: '', loaded: 0, total: 0, stage: 'download',
+}
 
 export default function FilePreviewPage() {
-  const source = new URLSearchParams(window.location.search).get('file') || ''
-  const [preview, setPreview] = useState({
-    loading: true, error: '', html: '', objectUrl: '', type: '', loaded: 0, total: 0, stage: 'download',
-  })
+  const [searchParams] = useSearchParams()
+  const source = searchParams.get('file') || ''
+  return <FilePreview key={source} source={source} />
+}
+
+function FilePreview({ source }) {
+  const [preview, setPreview] = useState(INITIAL_PREVIEW)
 
   useEffect(() => {
     let active = true
@@ -19,7 +27,7 @@ export default function FilePreviewPage() {
 
     async function loadPreview() {
       if (!source) {
-        setPreview({ loading: false, error: 'No file was selected for preview.', html: '', objectUrl: '', type: '', loaded: 0, total: 0, stage: '' })
+        setPreview({ ...INITIAL_PREVIEW, loading: false, error: 'No file was selected for preview.' })
         return
       }
       try {
@@ -32,7 +40,7 @@ export default function FilePreviewPage() {
           )
           if (active) setPreview((current) => ({ ...current, stage: 'convert' }))
           const result = await mammoth.convertToHtml({ arrayBuffer })
-          if (active) setPreview({ loading: false, error: '', html: DOMPurify.sanitize(result.value), objectUrl: '', type: 'word', loaded: arrayBuffer.byteLength, total: arrayBuffer.byteLength, stage: '' })
+          if (active) setPreview({ ...INITIAL_PREVIEW, loading: false, html: DOMPurify.sanitize(result.value) })
           return
         }
 
@@ -53,10 +61,14 @@ export default function FilePreviewPage() {
         })
 
         if (!active) return
+        if (/\.pdf$/i.test(requestUrl.pathname) || /^application\/pdf(?:;|$)/i.test(blob.type)) {
+          setPreview({ ...INITIAL_PREVIEW, loading: false, pdf: blob })
+          return
+        }
         objectUrl = URL.createObjectURL(blob)
-        setPreview({ loading: false, error: '', html: '', objectUrl, type: blob.type, loaded: blob.size, total: blob.size, stage: '' })
+        setPreview({ ...INITIAL_PREVIEW, loading: false, objectUrl, type: blob.type })
       } catch (error) {
-        if (active) setPreview({ loading: false, error: error.message || 'Unable to preview this file.', html: '', objectUrl: '', type: '', loaded: 0, total: 0, stage: '' })
+        if (active) setPreview({ ...INITIAL_PREVIEW, loading: false, error: error.message || 'Unable to preview this file.' })
       }
     }
 
@@ -80,6 +92,7 @@ export default function FilePreviewPage() {
       {preview.loading && <PreviewProgress preview={preview} />}
       {preview.error && <p className="status-note error">{preview.error}</p>}
       {preview.html && <article className="word-document-preview" dangerouslySetInnerHTML={{ __html: preview.html }} />}
+      {preview.pdf && <PdfPreview file={preview.pdf} />}
       {preview.objectUrl && <object className="native-file-preview" data={preview.objectUrl} type={preview.type} aria-label="File preview"><p>This file cannot be previewed by your browser. Use Download instead.</p></object>}
     </section>
   )
