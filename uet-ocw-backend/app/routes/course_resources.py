@@ -7,7 +7,7 @@ from app.models.course import AccessLevel, Course
 from app.models.department import Department
 from app.models.faculty import Faculty
 from app.models.resource import BookDepartmentVisibility, BookFacultyVisibility, CourseResource, CourseResourceType
-from app.services.authz import can_manage_course, can_view_book_learning, can_view_course_learning, can_view_course_record, can_view_course_resources, current_user, enrollment_status_for, is_admin, is_approved_instructor
+from app.services.authz import can_manage_course, can_manage_department, can_view_book_learning, can_view_course_learning, can_view_course_record, can_view_course_resources, current_user, enrollment_status_for, is_admin
 from app.services.course_moderation import course_content_changed
 
 
@@ -94,7 +94,7 @@ def create_course_resource():
     if error:
         return error
     if not _can_manage_resource(values):
-        return _error("Only admin or an approved teacher can add resources for this course", 403)
+        return _error("You do not have permission to add resources in the selected course or department", 403)
     if visibility is not None and values.get("resource_type") != CourseResourceType.BOOK:
         return _error("Visibility targets are available only for books", 400)
     if values.get("resource_type") == CourseResourceType.BOOK:
@@ -145,7 +145,7 @@ def update_course_resource(resource_id):
         "department_id": target_department_id,
         "resource_type": target_type,
     }):
-        return _error("You cannot move this resource to the selected course", 403)
+        return _error("You cannot move this resource to the selected course or department", 403)
 
     for field, value in values.items():
         setattr(resource, field, value)
@@ -360,13 +360,7 @@ def _can_manage_resource(values):
     resource_type = values.get("resource_type")
     if course_id is not None:
         return can_manage_course(course_id)
-    if department_id is not None and resource_type == CourseResourceType.BOOK:
-        user = current_user()
-        return user is not None and (is_admin(user) or is_approved_instructor(user))
-    if resource_type == CourseResourceType.BOOK:
-        user = current_user()
-        return user is not None and (is_admin(user) or is_approved_instructor(user))
-    return False
+    return resource_type == CourseResourceType.BOOK and can_manage_department(department_id)
 
 
 def _can_update_or_delete_resource(resource):
@@ -375,13 +369,10 @@ def _can_update_or_delete_resource(resource):
         return False
     if is_admin(user):
         return True
-    if not is_approved_instructor(user):
-        return False
     if resource.course_id is not None:
         return can_manage_course(resource.course_id)
-    if resource.resource_type == CourseResourceType.BOOK:
-        return resource.owner_id is not None and resource.owner_id == user.id
-    return resource.course_id is not None and can_manage_course(resource.course_id)
+    return (resource.resource_type == CourseResourceType.BOOK and resource.owner_id == user.id
+            and can_manage_department(resource.department_id, user))
 
 
 def _serialize_resource(resource):

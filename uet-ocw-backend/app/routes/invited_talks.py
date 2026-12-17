@@ -10,7 +10,7 @@ from app.extensions import db
 from app.models.department import Department
 from app.models.invited_talk import InvitedTalk, InvitedTalkResource, InvitedTalkStatus
 from app.models.media import MediaFile
-from app.services.authz import current_user, is_admin, is_approved_instructor, is_course_reviewer
+from app.services.authz import can_manage_department, current_user, is_admin, is_approved_instructor, is_course_reviewer
 from app.services.file_service import save_uploaded_file
 
 
@@ -89,13 +89,14 @@ def create_invited_talk():
     if error:
         return error
 
-    upload_error = _attach_uploaded_file(payload)
-    if upload_error:
-        return upload_error
-
     values, error = _validated_values(payload, require_required_fields=True)
     if error:
         return error
+    if not can_manage_department(values.get("department_id"), user):
+        return _error("You can only add talks in your approved department", 403)
+    upload_error = _attach_uploaded_file(values)
+    if upload_error:
+        return upload_error
 
     if not is_admin(user):
         values["owner_id"] = user.id
@@ -127,13 +128,14 @@ def update_invited_talk(talk_id):
     payload, error = _get_payload()
     if error:
         return error
-    upload_error = _attach_uploaded_file(payload)
-    if upload_error:
-        return upload_error
-
     values, error = _validated_values(payload, require_required_fields=False)
     if error:
         return error
+    if not can_manage_department(values.get("department_id", talk.department_id)):
+        return _error("You can only manage talks in your approved department", 403)
+    upload_error = _attach_uploaded_file(values)
+    if upload_error:
+        return upload_error
     if not is_admin(current_user()):
         values["status"] = InvitedTalkStatus.DRAFT
         talk.review_status = "PENDING"
@@ -457,7 +459,9 @@ def _visible_talks_query():
 
 def _can_manage_talk(talk):
     user = current_user()
-    return bool(user and (is_admin(user) or (is_approved_instructor(user) and talk.owner_id == user.id)))
+    return bool(user and (is_admin(user) or (
+        talk.owner_id == user.id and can_manage_department(talk.department_id, user)
+    )))
 
 
 def _can_view_talk(talk):

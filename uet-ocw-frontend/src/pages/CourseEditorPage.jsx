@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { fetchJson, sendJson, uploadFile } from '../data/api'
 import { useAuth } from '../auth/AuthContext'
+import InstructorDepartmentField from '../components/InstructorDepartmentField'
 
 const emptyCourse = {
   department_id: '',
@@ -22,7 +23,7 @@ const emptyCourse = {
 }
 
 export default function CourseEditorPage() {
-  const { user, loading, isApprovedInstructor, setViewMode } = useAuth()
+  const { user, loading, isApprovedInstructor, instructorDepartmentId, setViewMode } = useAuth()
   const navigate = useNavigate()
   const [faculties, setFaculties] = useState([])
   const [departments, setDepartments] = useState([])
@@ -71,7 +72,7 @@ export default function CourseEditorPage() {
       const payload = {
         ...form,
         thumbnail,
-        department_id: Number(form.department_id),
+        department_id: instructorDepartmentId ?? Number(form.department_id),
         credit_hours: form.credit_hours ? Number(form.credit_hours) : undefined,
       }
       Object.keys(payload).forEach((key) => {
@@ -107,6 +108,7 @@ export default function CourseEditorPage() {
       <main className="container page-block course-results-wrap">
         <section className="content-panel">
           <form className="resource-form course-editor-form" onSubmit={submit}>
+            {instructorDepartmentId ? <InstructorDepartmentField departmentId={instructorDepartmentId} departments={departments} /> : <>
             <label className="field-label">
               Faculty
               <select value={selectedFaculty} onChange={(event) => { setSelectedFaculty(event.target.value); update('department_id', '') }}>
@@ -121,6 +123,7 @@ export default function CourseEditorPage() {
                 {visibleDepartments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
               </select>
             </label>
+            </>}
             <label className="field-label">
               Access
               <select value={form.access_level} onChange={(event) => update('access_level', event.target.value)}>

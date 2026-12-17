@@ -11,6 +11,7 @@ from app.models.user import User
 from app.services.authz import (
     ADMIN,
     TEACHER,
+    can_manage_department,
     current_user,
     require_roles,
     role_name,
@@ -66,8 +67,11 @@ def apply_to_teach_course():
     course_id = payload.get("course_id")
     if not isinstance(course_id, int) or course_id <= 0:
         return _error("course_id must be a positive integer", 400)
-    if db.session.get(Course, course_id) is None:
+    course = db.session.get(Course, course_id)
+    if course is None:
         return _error("Course not found", 404)
+    if not can_manage_department(course.department_id, user):
+        return _error("You can only apply to teach courses in your approved department", 403)
 
     existing = db.session.scalar(
         select(CourseTeachingApplication).where(

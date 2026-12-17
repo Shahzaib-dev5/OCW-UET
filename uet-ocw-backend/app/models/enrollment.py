@@ -182,6 +182,12 @@ class InstructorApplication(db.Model):
         nullable=False,
         index=True,
     )
+    department_id = db.Column(
+        BigIntegerUnsigned,
+        db.ForeignKey("departments.id", name="fk_instructor_applications_department", ondelete="RESTRICT"),
+        nullable=True,
+        index=True,
+    )
     status = db.Column(
         db.Enum(ApplicationStatus, name="instructor_application_status"),
         nullable=False,
@@ -211,6 +217,7 @@ class InstructorApplication(db.Model):
 
     user = db.relationship("User", foreign_keys=[user_id], back_populates="instructor_applications")
     reviewer = db.relationship("User", foreign_keys=[reviewed_by])
+    department = db.relationship("Department")
 
     def __repr__(self):
         return f"<InstructorApplication user={self.user_id} status={self.status}>"

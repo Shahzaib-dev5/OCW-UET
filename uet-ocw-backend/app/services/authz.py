@@ -6,7 +6,7 @@ from sqlalchemy import exists, select
 
 from app.extensions import db
 from app.models.course import AccessLevel, Course, CourseStatus
-from app.models.enrollment import ApplicationStatus, CourseEnrollment, CourseTeachingApplication, ResourceEnrollment, ResourceType
+from app.models.enrollment import ApplicationStatus, CourseEnrollment, CourseTeachingApplication, InstructorApplication, ResourceEnrollment, ResourceType
 from app.models.internship import Internship, InternshipStatus
 from app.models.resource import CourseResource
 from app.models.user import User
@@ -94,17 +94,42 @@ def is_approved_instructor(user=None):
     return status == ApplicationStatus.APPROVED.value or (role_name(user) == TEACHER and status in {"", "NONE"})
 
 
-def can_manage_course(course_id):
-    user = current_user()
+def instructor_department_id(user):
+    if is_admin(user) or not is_approved_instructor(user):
+        return None
+    scopes = g.setdefault("instructor_departments", {})
+    if user.id not in scopes:
+        scopes[user.id] = db.session.scalar(
+            select(InstructorApplication.department_id)
+            .where(InstructorApplication.user_id == user.id)
+            .order_by(InstructorApplication.id.desc())
+            .limit(1)
+        )
+    return scopes[user.id]
+
+
+def can_manage_department(department_id, user=None):
+    user = user or current_user()
     if user is None:
         return False
     if is_admin(user):
         return True
     if not is_approved_instructor(user):
         return False
+    approved_department = instructor_department_id(user)
+    return approved_department is None or approved_department == department_id
 
+
+def can_manage_course(course_id):
+    user = current_user()
+    if user is None:
+        return False
+    if is_admin(user):
+        return True
     course = db.session.get(Course, course_id)
-    if course is not None and course.owner_id == user.id:
+    if course is None or not can_manage_department(course.department_id, user):
+        return False
+    if course.owner_id == user.id:
         return True
 
     return db.session.scalar(

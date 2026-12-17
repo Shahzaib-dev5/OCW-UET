@@ -13,6 +13,7 @@ from app.services.course_moderation import course_content_changed
 from app.services.authz import (
     ADMIN,
     can_manage_course,
+    can_manage_department,
     can_view_course_record,
     can_view_course_learning,
     current_user,
@@ -103,6 +104,8 @@ def create_course():
     values, error = _validated_values(payload, require_required_fields=True)
     if error:
         return error
+    if not can_manage_department(values.get("department_id"), user):
+        return _error("You can only add courses in your approved department", 403)
 
     if not is_admin(user):
         values["owner_id"] = user.id
@@ -146,6 +149,8 @@ def update_course(course_id):
     values, error = _validated_values(payload, require_required_fields=False)
     if error:
         return error
+    if not can_manage_department(values.get("department_id", course.department_id)):
+        return _error("You can only manage courses in your approved department", 403)
     if not is_admin(current_user()) and values.get("status") == CourseStatus.PUBLISHED:
         return _error("Only admin can publish or approve instructor courses", 403)
 

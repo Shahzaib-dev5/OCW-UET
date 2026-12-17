@@ -13,7 +13,7 @@ from app.extensions import db
 from app.models.department import Department
 from app.models.media import MediaFile
 from app.models.research import ResearchPaper, ResearchStatus
-from app.services.authz import current_user, is_admin, is_approved_instructor, is_course_reviewer
+from app.services.authz import can_manage_department, current_user, is_admin, is_approved_instructor, is_course_reviewer
 from app.services.file_service import save_uploaded_file
 
 
@@ -93,13 +93,14 @@ def create_research_paper():
     if error:
         return error
 
-    upload_error = _attach_uploaded_pdf(payload)
-    if upload_error:
-        return upload_error
-
     values, error = _validated_values(payload, require_required_fields=True)
     if error:
         return error
+    if not can_manage_department(values.get("department_id"), user):
+        return _error("You can only add research in your approved department", 403)
+    upload_error = _attach_uploaded_pdf(values)
+    if upload_error:
+        return upload_error
 
     if not is_admin(user):
         values["owner_id"] = user.id
@@ -193,13 +194,14 @@ def update_research_paper(research_id):
     if error:
         return error
 
-    upload_error = _attach_uploaded_pdf(payload)
-    if upload_error:
-        return upload_error
-
     values, error = _validated_values(payload, require_required_fields=False)
     if error:
         return error
+    if not can_manage_department(values.get("department_id", paper.department_id)):
+        return _error("You can only manage research in your approved department", 403)
+    upload_error = _attach_uploaded_pdf(values)
+    if upload_error:
+        return upload_error
 
     if not is_admin(current_user()):
         values["status"] = ResearchStatus.DRAFT
@@ -470,7 +472,9 @@ def _visible_papers_query():
 
 def _can_manage_paper(paper):
     user = current_user()
-    return bool(user and (is_admin(user) or (is_approved_instructor(user) and paper.owner_id == user.id)))
+    return bool(user and (is_admin(user) or (
+        paper.owner_id == user.id and can_manage_department(paper.department_id, user)
+    )))
 
 
 def _can_view_paper(paper):

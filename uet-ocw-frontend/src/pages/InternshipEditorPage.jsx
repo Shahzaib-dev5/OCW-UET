@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { fetchJson, sendJson } from '../data/api'
+import InstructorDepartmentField from '../components/InstructorDepartmentField'
 
 const fields = {
   title: 'Title', slug: 'URL slug', category: 'Category', duration: 'Duration',
@@ -19,10 +20,10 @@ export default function InternshipEditorPage() {
     return <Navigate to={`/login?returnTo=${encodeURIComponent(returnTo)}`} replace />
   }
   if (!auth.isAdmin && !auth.isApprovedInstructor) return <Navigate to="/account" replace />
-  return <ProgramEditor key={internshipId || 'new'} id={internshipId} path={path} isAdmin={auth.isAdmin} />
+  return <ProgramEditor key={internshipId || 'new'} id={internshipId} path={path} isAdmin={auth.isAdmin} instructorDepartmentId={auth.instructorDepartmentId} />
 }
 
-function ProgramEditor({ id, path, isAdmin }) {
+function ProgramEditor({ id, path, isAdmin, instructorDepartmentId }) {
   const navigate = useNavigate()
   const endpoint = id ? `${path}/${id}` : path
   const [form, setForm] = useState({})
@@ -52,7 +53,7 @@ function ProgramEditor({ id, path, isAdmin }) {
     setSaving(true)
     setError('')
     const body = Object.fromEntries([...Object.keys(fields), 'description'].map((key) => [key, form[key]?.trim() || null]))
-    body.department_id = Number(form.department_id)
+    body.department_id = instructorDepartmentId ?? Number(form.department_id)
     if (isAdmin) body.status = form.status || 'DRAFT'
     try {
       const saved = await sendJson(endpoint, { method: id ? 'PATCH' : 'POST', body })
@@ -71,12 +72,12 @@ function ProgramEditor({ id, path, isAdmin }) {
         {error && <p className="alert-box" role="alert">{error}</p>}
         {!ready && !error && <p role="status">Loading program editor…</p>}
         {ready && <form className="resource-form course-editor-form" onSubmit={submit}>
-          <label className="field-label">Department
+          {instructorDepartmentId ? <InstructorDepartmentField departmentId={instructorDepartmentId} departments={departments} /> : <label className="field-label">Department
             <select required value={form.department_id ?? ''} onChange={(event) => change('department_id', event.target.value)}>
               <option value="">Select department</option>
               {departments.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
             </select>
-          </label>
+          </label>}
           {Object.entries(fields).map(([key, label]) => (
             <label key={key} className="field-label">{label}
               <input type={key.endsWith('_date') ? 'date' : 'text'} required={key === 'title' || key === 'slug'}

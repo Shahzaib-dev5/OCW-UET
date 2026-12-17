@@ -1,12 +1,15 @@
 import os
+import re
 from pathlib import Path
 
 from flask import Blueprint, jsonify, request, url_for
 
 from app.extensions import db
 from app.models.media import MediaFile
-from app.services.file_service import save_uploaded_file
-from app.services.authz import ADMIN, TEACHER, current_user, is_approved_instructor, role_name
+from app.models.internship import Internship
+from app.models.invited_talk import InvitedTalk
+from app.services.file_service import normalize_folder_path, save_uploaded_file
+from app.services.authz import can_manage_course, current_user, instructor_department_id, is_admin, is_approved_instructor
 
 uploads_bp = Blueprint("uploads", __name__, url_prefix="/api")
 
@@ -16,13 +19,18 @@ def upload_file():
     user = current_user()
     if user is None:
         return jsonify({"status": "error", "message": "Authentication required. Send Authorization: Bearer <token>"}), 401
-    if role_name(user) != ADMIN and not is_approved_instructor(user):
+    if not is_admin(user) and not is_approved_instructor(user):
         return jsonify({"status": "error", "message": "Only admin or approved instructors can upload files"}), 403
     uploaded = request.files.get("file")
     if uploaded is None:
         return jsonify({"status": "error", "message": "No file uploaded"}), 400
 
     folder = request.form.get("folder", "")
+    department_id = instructor_department_id(user)
+    if department_id is not None:
+        folder = _department_upload_folder(folder, department_id, user.id)
+        if folder is None:
+            return jsonify({"status": "error", "message": "You can only upload material in your approved department"}), 403
     root = os.getenv("UPLOAD_FOLDER", str(Path(__file__).resolve().parents[2] / "uploads"))
 
     try:
@@ -67,3 +75,22 @@ def upload_file():
     response["media_id"] = media_file.id
 
     return jsonify(response)
+
+
+def _department_upload_folder(folder, department_id, owner_id):
+    normalized = normalize_folder_path(folder)
+    category, _, remainder = normalized.lower().partition("/")
+    identifier = remainder.split("/", 1)[0]
+    if re.fullmatch(r"[0-9]{1,20}", identifier):
+        target_id = int(identifier)
+        if category == "departments":
+            return normalized if target_id == department_id else None
+        if category == "courses":
+            return normalized if can_manage_course(target_id) else None
+        if category in {"invited-talks", "internships", "skills-development"}:
+            model = InvitedTalk if category == "invited-talks" else Internship
+            target = db.session.get(model, target_id)
+            if target and target.department_id == department_id and target.owner_id == owner_id:
+                return normalized
+            return None
+    return f"departments/{department_id}/{normalized}".rstrip("/")

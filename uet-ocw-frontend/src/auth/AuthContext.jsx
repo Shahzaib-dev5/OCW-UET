@@ -94,6 +94,7 @@ export function AuthProvider({ children }) {
     isAuthenticated: Boolean(user),
     isAdmin: String(user?.role?.name || '').toUpperCase() === 'ADMIN',
     isApprovedInstructor,
+    instructorDepartmentId: user?.instructor_department_id ?? null,
     isInstructorMode: effectiveViewMode === 'instructor',
     viewMode: effectiveViewMode,
     setViewMode,

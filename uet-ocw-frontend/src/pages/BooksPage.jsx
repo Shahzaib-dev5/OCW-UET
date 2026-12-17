@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import InstructorDepartmentField from '../components/InstructorDepartmentField'
 import TitleImageFallback from '../components/TitleImageFallback'
 import { deleteJson, fetchJson, fileNameFromUrl, fileUrl, sendJson, uploadFile, viewUrl } from '../data/api'
 
 export default function BooksPage() {
-  const { user, isInstructorMode, isAdmin } = useAuth()
+  const { user, isInstructorMode, isAdmin, instructorDepartmentId } = useAuth()
   const [faculties, setFaculties] = useState([])
   const [departments, setDepartments] = useState([])
   const [courses, setCourses] = useState([])
@@ -113,6 +114,7 @@ export default function BooksPage() {
 
   const formCourses = useMemo(() => {
     return manageableCourses.filter((course) => {
+      if (instructorDepartmentId) return String(course.department_id) === String(instructorDepartmentId)
       if (bookForm.department_id) return String(course.department_id) === String(bookForm.department_id)
       if (bookForm.faculty_id) {
         const departmentIds = new Set(formDepartments.map((department) => String(department.id)))
@@ -120,7 +122,7 @@ export default function BooksPage() {
       }
       return true
     })
-  }, [bookForm.department_id, bookForm.faculty_id, formDepartments, manageableCourses])
+  }, [bookForm.department_id, bookForm.faculty_id, formDepartments, manageableCourses, instructorDepartmentId])
 
   const filteredBooks = useMemo(() => {
     return books.filter((book) => {
@@ -166,7 +168,7 @@ export default function BooksPage() {
     setBookForm({
       visibility_scope: 'DEPARTMENT',
       faculty_id: '',
-      department_id: '',
+      department_id: instructorDepartmentId ? String(instructorDepartmentId) : '',
       course_id: '',
       faculty_ids: [],
       department_ids: [],
@@ -248,7 +250,7 @@ export default function BooksPage() {
         body: {
           visibility_scope: bookForm.visibility_scope,
           course_id: bookForm.visibility_scope === 'COURSE' ? Number(bookForm.course_id) : null,
-          department_id: bookForm.visibility_scope === 'DEPARTMENT' ? Number(bookForm.department_id) : null,
+          department_id: bookForm.visibility_scope === 'DEPARTMENT' ? instructorDepartmentId ?? Number(bookForm.department_id) : null,
           faculty_ids: ['FACULTY', 'MULTIPLE'].includes(bookForm.visibility_scope) ? bookForm.faculty_ids.map(Number) : [],
           department_ids: bookForm.visibility_scope === 'MULTIPLE' ? bookForm.department_ids.map(Number) : [],
           title: bookForm.title,
@@ -367,6 +369,7 @@ export default function BooksPage() {
             faculties={faculties}
             departments={departments}
             courses={formCourses}
+            instructorDepartmentId={instructorDepartmentId}
             bookFileInputKey={bookFileInputKey}
             bookThumbnailInputKey={bookThumbnailInputKey}
             setBookFile={setBookFile}
@@ -537,6 +540,7 @@ function BookFormDialog({
   faculties,
   departments,
   courses,
+  instructorDepartmentId,
   bookFileInputKey,
   bookThumbnailInputKey,
   setBookFile,
@@ -568,18 +572,22 @@ function BookFormDialog({
               onChange={(event) => setBookForm({
                 ...bookForm,
                 visibility_scope: event.target.value,
-                faculty_id: '', department_id: '', course_id: '', faculty_ids: [], department_ids: [],
+                faculty_id: '', department_id: instructorDepartmentId ? String(instructorDepartmentId) : '', course_id: '', faculty_ids: [], department_ids: [],
               })}
             >
               <option value="COURSE">Specific course</option>
               <option value="DEPARTMENT">Specific department</option>
-              <option value="FACULTY">Entire faculty — all departments</option>
-              <option value="MULTIPLE">Multiple faculties/departments</option>
-              <option value="GLOBAL">All faculties</option>
+              {!instructorDepartmentId && <>
+                <option value="FACULTY">Entire faculty — all departments</option>
+                <option value="MULTIPLE">Multiple faculties/departments</option>
+                <option value="GLOBAL">All faculties</option>
+              </>}
             </select>
           </label>
 
-          {['COURSE', 'DEPARTMENT'].includes(bookForm.visibility_scope) && (
+          {instructorDepartmentId ? (
+            <InstructorDepartmentField departmentId={instructorDepartmentId} departments={departments} />
+          ) : ['COURSE', 'DEPARTMENT'].includes(bookForm.visibility_scope) && (
             <>
               <label>
                 Faculty

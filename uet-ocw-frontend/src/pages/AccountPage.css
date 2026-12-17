@@ -1,0 +1,414 @@
+.account-page {
+  --account-ink: #191744;
+  --account-muted: #5f647e;
+  --account-line: #e1e3ed;
+  --account-accent: #f6b619;
+  min-height: 64vh;
+  padding: clamp(28px, 5vw, 64px) 0 clamp(44px, 7vw, 88px);
+  background: linear-gradient(155deg, #eeeff8, #f7f8fc 58%);
+  color: var(--account-ink);
+}
+
+.account-page-inner {
+  max-width: 1152px;
+}
+
+.account-page h1 {
+  margin: 0 0 24px;
+  font-size: clamp(2rem, 4.5vw, 3rem);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+}
+
+.account-profile-layout {
+  display: grid;
+  grid-template-columns: minmax(235px, 0.9fr) minmax(0, 2.3fr);
+  align-items: start;
+  gap: clamp(18px, 3vw, 32px);
+}
+
+.account-profile {
+  min-width: 0;
+  padding: clamp(22px, 3.5vw, 32px);
+  border-radius: 22px;
+  background:
+    radial-gradient(circle at 104% -7%, transparent 62px, #ffffff16 63px 64px, transparent 65px 91px, #ffffff16 92px 93px, transparent 94px),
+    linear-gradient(146deg, #23185e, #161238 82%);
+  box-shadow: 0 16px 28px #20175020;
+  color: #fff;
+}
+
+.account-avatar {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin-bottom: 22px;
+  border-radius: 20px;
+  background: var(--account-accent);
+  color: #241800;
+  font-size: 1.45rem;
+  font-weight: 800;
+}
+
+.account-profile h2 {
+  margin: 0 0 4px;
+  color: #fff;
+  font-size: clamp(1.45rem, 2.8vw, 2rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+  overflow-wrap: anywhere;
+}
+
+.account-profile-email {
+  margin: 0;
+  color: #d5cfeb;
+  font-size: 0.925rem;
+  overflow-wrap: anywhere;
+}
+
+.account-profile-details {
+  display: grid;
+  gap: 13px;
+  margin: 24px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid #ffffff32;
+  font-size: 0.88rem;
+}
+
+.account-profile-details div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.account-profile-details dt {
+  color: #d5cfeb;
+}
+
+.account-profile-details dd {
+  margin: 0;
+  font-weight: 700;
+}
+
+.account-main {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+.account-main h2 {
+  margin: 0 0 12px;
+  font-size: 1.35rem;
+  letter-spacing: -0.035em;
+}
+
+.account-learning-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.account-learning-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 148px;
+  padding: 20px;
+  border: 1px solid var(--account-line);
+  border-radius: 16px;
+  background: #fff;
+}
+
+.account-learning-card h3 {
+  margin: 0 0 9px;
+  font-size: 1.05rem;
+}
+
+.account-learning-empty,
+.account-instructor-status {
+  margin: 0;
+  color: var(--account-muted);
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+.account-learning-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 14px;
+  margin-top: auto;
+  padding-top: 17px;
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.account-learning-links a {
+  text-decoration: none;
+}
+
+.account-learning-links a:hover {
+  text-decoration: underline;
+}
+
+.account-enrollments {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.account-enrollments li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 5px 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--account-line);
+  overflow-wrap: anywhere;
+}
+
+.account-enrollments strong {
+  flex: 1 1 120px;
+  min-width: 0;
+  font-size: 0.9rem;
+}
+
+.account-enrollments p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--account-muted);
+  font-size: 0.8rem;
+}
+
+.account-status-badge {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #eeedf8;
+  color: #3e3275;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.account-status-badge[data-status='APPROVED'] {
+  background: #e7f5eb;
+  color: #215937;
+}
+
+.account-status-badge[data-status='PENDING'] {
+  background: #fff2cf;
+  color: #634500;
+}
+
+.account-status-badge:is([data-status='REJECTED'], [data-status='REVOKED']) {
+  background: #fbecef;
+  color: #873747;
+}
+
+.account-instructor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 22px;
+  border: 1px solid #ebdcae;
+  border-radius: 16px;
+  background: linear-gradient(115deg, #fffaf0, #fff5d9);
+}
+
+.account-instructor > div {
+  flex: 1 1 235px;
+  min-width: 0;
+}
+
+.account-instructor h2 {
+  margin-bottom: 4px;
+  font-size: 1.14rem;
+}
+
+.account-primary-action,
+.account-secondary-action,
+.account-dialog-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 8px 15px;
+  font-size: 0.875rem;
+  font-weight: 750;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account-primary-action {
+  background: var(--account-accent);
+  color: #251800;
+}
+
+.account-primary-action:hover {
+  background: #eda90b;
+}
+
+.account-secondary-action {
+  border-color: var(--account-line);
+  background: #fff;
+  color: var(--account-ink);
+}
+
+.account-secondary-action:hover,
+.account-dialog-close:hover {
+  background: #ececf6;
+}
+
+.account-page :is(a, button, input, select, textarea):focus-visible {
+  outline: 2px solid #5545a0;
+  outline-offset: 3px;
+}
+
+.account-application-dialog {
+  --account-dialog-height: min(720px, calc(100dvh - 28px));
+  width: min(600px, calc(100% - 28px));
+  max-height: var(--account-dialog-height);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--account-line);
+  border-radius: 20px;
+  background: #fff;
+  color: var(--account-ink);
+  box-shadow: 0 30px 90px #140c3e50;
+}
+
+.account-application-dialog form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: calc(var(--account-dialog-height) - 2px);
+}
+
+.account-application-dialog::backdrop {
+  background: #161137b3;
+}
+
+body:has(.account-application-dialog[open]) {
+  overflow: hidden;
+}
+
+.account-dialog-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 22px clamp(16px, 4vw, 28px) 18px;
+  border-bottom: 1px solid var(--account-line);
+}
+
+.account-dialog-header h2 {
+  margin: 0 0 4px;
+  font-size: clamp(1.3rem, 4vw, 1.75rem);
+  line-height: 1.15;
+  letter-spacing: -0.035em;
+}
+
+.account-dialog-header p {
+  margin: 0;
+  color: var(--account-muted);
+  font-size: 0.91rem;
+}
+
+.account-dialog-close {
+  flex: 0 0 44px;
+  padding: 0;
+  background: #f2f1f9;
+  color: var(--account-ink);
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.account-dialog-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px 16px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 18px clamp(16px, 4vw, 28px);
+  overflow: auto;
+  border: 0;
+}
+
+.account-field {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  font-size: 0.875rem;
+}
+
+.account-field-wide,
+.account-dialog-error {
+  grid-column: 1 / -1;
+}
+
+.account-field label {
+  font-weight: 750;
+}
+
+.account-field small {
+  color: var(--account-muted);
+  font-size: 0.79rem;
+  font-weight: 400;
+}
+
+.account-field input,
+.account-field select,
+.account-field textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid #c9cadb;
+  border-radius: 8px;
+  background: #fafaff;
+  color: inherit;
+}
+
+.account-field textarea {
+  resize: vertical;
+}
+
+.account-dialog-error {
+  margin: 0;
+  color: #923445;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.account-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px clamp(16px, 4vw, 28px);
+  border-top: 1px solid var(--account-line);
+  background: #f8f8fc;
+}
+
+.account-application-dialog button:disabled,
+.account-application-dialog select:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+
+@media (max-width: 800px) {
+  .account-profile-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 520px) {
+  .account-learning-grid,
+  .account-dialog-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

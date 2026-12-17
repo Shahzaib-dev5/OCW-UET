@@ -16,7 +16,7 @@ from google.oauth2 import id_token as google_id_token
 from app.extensions import db
 from app.models.role import Role
 from app.models.user import User
-from app.services.authz import current_user, is_approved_instructor
+from app.services.authz import current_user, instructor_department_id, is_approved_instructor
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
@@ -415,6 +415,7 @@ def _serialize_user(user):
         "email_verified": user.email_verified,
         "instructor_status": user.instructor_status,
         "is_approved_instructor": is_approved_instructor(user),
+        "instructor_department_id": instructor_department_id(user),
         "last_login": user.last_login.isoformat() if user.last_login else None,
         "created_at": user.created_at.isoformat() if user.created_at else None,
         "updated_at": user.updated_at.isoformat() if user.updated_at else None,

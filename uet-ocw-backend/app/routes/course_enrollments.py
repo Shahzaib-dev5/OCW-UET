@@ -18,6 +18,7 @@ from app.services.authz import (
     approved_student_course_ids,
     can_manage_course,
     current_user,
+    instructor_department_id,
     is_approved_instructor,
     require_roles,
     role_name,
@@ -283,11 +284,8 @@ def get_my_approved_courses():
     if role_name(user) == ADMIN:
         courses = db.session.scalars(select(Course).order_by(Course.display_order, Course.id)).all()
     elif is_approved_instructor(user):
-        course_ids = set(_teacher_course_ids(user.id))
-        owned_ids = db.session.scalars(select(Course.id).where(Course.owner_id == user.id)).all()
-        course_ids.update(owned_ids)
         courses = db.session.scalars(
-            select(Course).where(Course.id.in_(course_ids)).order_by(Course.display_order, Course.id)
+            select(Course).where(Course.id.in_(_instructor_course_ids(user))).order_by(Course.display_order, Course.id)
         ).all()
     else:
         course_ids = approved_student_course_ids() or []
@@ -389,13 +387,20 @@ def _teacher_course_ids(teacher_id):
     ).all()
 
 
+def _instructor_course_ids(user):
+    assigned = _teacher_course_ids(user.id)
+    query = select(Course.id).where((Course.owner_id == user.id) | Course.id.in_(assigned))
+    department_id = instructor_department_id(user)
+    if department_id is not None:
+        query = query.where(Course.department_id == department_id)
+    return query
+
+
 def _visible_course_ids(user):
     if role_name(user) == ADMIN:
         return db.session.scalars(select(Course.id)).all()
     if is_approved_instructor(user):
-        course_ids = set(_teacher_course_ids(user.id))
-        course_ids.update(db.session.scalars(select(Course.id).where(Course.owner_id == user.id)).all())
-        return list(course_ids)
+        return _instructor_course_ids(user)
     return approved_student_course_ids() or []
 
 

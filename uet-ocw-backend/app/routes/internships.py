@@ -8,12 +8,14 @@ from app.extensions import db
 from app.models.department import Department
 from app.models.course import AccessLevel
 from app.models.internship import Internship, InternshipStatus
-from app.services.authz import current_user, is_admin, is_approved_instructor
+from app.services.authz import can_manage_department, current_user, is_admin, is_approved_instructor
 
 
 def _can_manage(program):
     user = current_user()
-    return bool(user and (is_admin(user) or (is_approved_instructor(user) and program.owner_id == user.id)))
+    return bool(user and (is_admin(user) or (
+        program.owner_id == user.id and can_manage_department(program.department_id, user)
+    )))
 
 
 def _can_view(program):
@@ -107,6 +109,8 @@ def create_internship():
     values, error = _validated_values(payload, require_required_fields=True)
     if error:
         return error
+    if not can_manage_department(values["department_id"], user):
+        return _error("You can only add programs in your approved department", 403)
 
     if not is_admin(user):
         values.update(owner_id=user.id, status=InternshipStatus.DRAFT)
@@ -140,6 +144,8 @@ def update_internship(internship_id):
     values, error = _validated_values(payload, require_required_fields=False)
     if error:
         return error
+    if not can_manage_department(values.get("department_id", internship.department_id)):
+        return _error("You can only manage programs in your approved department", 403)
 
     if not is_admin(current_user()):
         values["status"] = InternshipStatus.DRAFT

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { fetchJson, sendJson, uploadFile } from '../data/api'
 import { useAuth } from '../auth/AuthContext'
+import InstructorDepartmentField from '../components/InstructorDepartmentField'
 
 const emptyTalk = {
   department_id: '', talk_title: '', event_title: '', presenter: '', talk_date: '',
@@ -9,7 +10,7 @@ const emptyTalk = {
 }
 
 export default function InvitedTalkEditorPage() {
-  const { user, loading, isApprovedInstructor, setViewMode } = useAuth()
+  const { user, loading, isApprovedInstructor, instructorDepartmentId, setViewMode } = useAuth()
   const navigate = useNavigate()
   const { talkId } = useParams()
   const editing = Boolean(talkId)
@@ -60,7 +61,7 @@ export default function InvitedTalkEditorPage() {
         const uploaded = await uploadFile({ file: attachment, folder: 'invited-talks' })
         uploadUrl = uploaded.local_url || uploaded.public_url || uploaded.relative_path || uploadUrl
       }
-      const payload = { ...form, upload_url: uploadUrl, department_id: Number(form.department_id) }
+      const payload = { ...form, upload_url: uploadUrl, department_id: instructorDepartmentId ?? Number(form.department_id) }
       if (editing) delete payload.status
       Object.keys(payload).forEach((key) => { if (payload[key] === '') delete payload[key] })
       const saved = await sendJson(editing ? `/invited-talks/${talkId}` : '/invited-talks', { method: editing ? 'PATCH' : 'POST', body: payload })
@@ -77,8 +78,10 @@ export default function InvitedTalkEditorPage() {
     </div></div></header>
     <main className="container page-block course-results-wrap"><section className="content-panel">
       <form className="resource-form course-editor-form" onSubmit={submit}>
+        {instructorDepartmentId ? <InstructorDepartmentField departmentId={instructorDepartmentId} departments={departments} /> : <>
         <label className="field-label">Faculty<select value={selectedFaculty} onChange={(event) => { setSelectedFaculty(event.target.value); update('department_id', '') }}><option value="">All faculties</option>{faculties.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="field-label">Department<select required value={form.department_id} onChange={(event) => update('department_id', event.target.value)}><option value="">Select department</option>{visibleDepartments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        </>}
         <div className="field-label course-approval-note"><span>Approval status</span><strong>Draft until admin publishes</strong></div>
         <label className="field-label">Talk title<input required value={form.talk_title} onChange={(event) => update('talk_title', event.target.value)} /></label>
         <label className="field-label">Event title<input value={form.event_title} onChange={(event) => update('event_title', event.target.value)} /></label>

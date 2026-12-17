@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
+import InstructorDepartmentField from '../components/InstructorDepartmentField'
 import { fetchJson, sendJson, uploadFile } from '../data/api'
 
 const emptyPaper = {
@@ -10,7 +11,7 @@ const emptyPaper = {
 }
 
 export default function ResearchEditorPage() {
-  const { user, loading, isApprovedInstructor, isAdmin, setViewMode } = useAuth()
+  const { user, loading, isApprovedInstructor, isAdmin, instructorDepartmentId, setViewMode } = useAuth()
   const navigate = useNavigate()
   const { researchId } = useParams()
   const editing = Boolean(researchId)
@@ -74,7 +75,7 @@ export default function ResearchEditorPage() {
       }
       const payload = {
         ...form,
-        department_id: Number(form.department_id),
+        department_id: instructorDepartmentId ?? Number(form.department_id),
         publication_year: form.publication_year ? Number(form.publication_year) : null,
         pdf_url: pdfUrl || null,
       }
@@ -99,8 +100,10 @@ export default function ResearchEditorPage() {
     </div></div></header>
     <main className="container page-block course-results-wrap"><section className="content-panel">
       <form className="resource-form course-editor-form" onSubmit={submit}>
+        {instructorDepartmentId ? <InstructorDepartmentField departmentId={instructorDepartmentId} departments={departments} /> : <>
         <label className="field-label">Faculty<select value={selectedFaculty} onChange={(event) => { setSelectedFaculty(event.target.value); update('department_id', '') }}><option value="">All faculties</option>{faculties.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label className="field-label">Department<select required value={form.department_id} onChange={(event) => update('department_id', event.target.value)}><option value="">Select department</option>{visibleDepartments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        </>}
         <div className="field-label course-approval-note"><span>Approval status</span><strong>Draft until admin publishes</strong></div>
         <label className="field-label wide">Paper title<input required value={form.title} onChange={(event) => update('title', event.target.value)} /></label>
         <label className="field-label wide">Authors<input value={form.authors} onChange={(event) => update('authors', event.target.value)} placeholder="Separate names with commas" /></label>

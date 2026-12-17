@@ -873,7 +873,7 @@ ADMIN_DASHBOARD_HTML = """
         <section class="section" id="teachers">
           <div class="panel">
             <div class="panel-head"><h2>Instructor account applications</h2></div>
-            <div class="table-wrap"><table><thead><tr><th>ID</th><th>Student</th><th>Email</th><th>Expertise</th><th>Affiliation</th><th>Status</th><th>Actions</th></tr></thead><tbody id="instructorAppsBody"></tbody></table></div>
+            <div class="table-wrap"><table><thead><tr><th>ID</th><th>Student</th><th>Email</th><th>Faculty</th><th>Department</th><th>Expertise</th><th>Affiliation</th><th>Status</th><th>Actions</th></tr></thead><tbody id="instructorAppsBody"></tbody></table></div>
           </div>
           <div class="panel">
             <div class="panel-head"><h2>Teacher course applications</h2></div>
@@ -1540,17 +1540,24 @@ ADMIN_DASHBOARD_HTML = """
           </td>
         </tr>
       `);
-      $("instructorAppsBody").innerHTML = rows(state.instructorApps, (item) => `
+      const seenApplicants = new Set();
+      $("instructorAppsBody").innerHTML = rows(state.instructorApps, (item) => {
+        const latest = !seenApplicants.has(item.user_id);
+        seenApplicants.add(item.user_id);
+        return `
         <tr>
           <td>${item.id}</td>
           <td>${escapeHtml(item.user?.full_name || item.user?.username || item.user_id)}</td>
           <td>${escapeHtml(item.user?.email || "")}</td>
+          <td>${escapeHtml(item.faculty?.name || "—")}</td>
+          <td>${escapeHtml(item.department?.name || "No department on file")}</td>
           <td>${escapeHtml(item.expertise || "")}</td>
           <td>${escapeHtml(item.affiliation || "")}</td>
           <td>${badge(item.status)}</td>
-          <td>${reviewButtons(`/api/instructor-applications/${item.id}`, true)}</td>
+          <td>${latest ? reviewButtons(`/api/instructor-applications/${item.id}`, true, Boolean(item.department_id)) : "Superseded"}</td>
         </tr>
-      `, 7);
+        `;
+      }, 9);
       $("teachersBody").innerHTML = rows(state.teacherApps, (item) => `
         <tr>
           <td>${item.id}</td>
@@ -1887,9 +1894,9 @@ ADMIN_DASHBOARD_HTML = """
       return items.length ? items.map(template).join("") : `<tr><td colspan="${colspan}">No records found</td></tr>`;
     }
 
-    function reviewButtons(basePath, includeRevoke = false) {
+    function reviewButtons(basePath, includeRevoke = false, canApprove = true) {
       return `
-        <button class="btn" onclick="review('${basePath}/approve')">Approve</button>
+        <button class="btn" onclick="review('${basePath}/approve')" ${canApprove ? "" : "disabled"}>Approve</button>
         <button class="btn danger" onclick="review('${basePath}/reject')">Reject</button>
         ${includeRevoke ? `<button class="btn secondary" onclick="review('${basePath}/revoke')">Revoke</button>` : ""}
       `;
