@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react'
-import DOMPurify from 'dompurify'
 import mammoth from 'mammoth/mammoth.browser'
 import { useSearchParams } from 'react-router-dom'
 import PdfPreview from '../components/PdfPreview'
+import WordPreview from '../components/WordPreview'
 import { authenticatedUploadHeaders, fileNameFromUrl, wordPreviewUrl } from '../data/api'
+import { prepareWordPreview } from '../data/prepareWordPreview'
 import { readWordPreview } from '../data/readWordPreview'
 
 const WORD_DOCUMENT = /\.(docx)(?:[?#]|$)/i
 const INITIAL_PREVIEW = {
-  loading: true, error: '', html: '', objectUrl: '', pdf: null, type: '', loaded: 0, total: 0, stage: 'download',
+  loading: true, error: '', word: null, objectUrl: '', pdf: null, type: '', loaded: 0, total: 0, stage: 'download',
 }
 
 export default function FilePreviewPage() {
@@ -40,7 +41,7 @@ function FilePreview({ source }) {
           )
           if (active) setPreview((current) => ({ ...current, stage: 'convert' }))
           const result = await mammoth.convertToHtml({ arrayBuffer })
-          if (active) setPreview({ ...INITIAL_PREVIEW, loading: false, html: DOMPurify.sanitize(result.value) })
+          if (active) setPreview({ ...INITIAL_PREVIEW, loading: false, word: prepareWordPreview(result.value) })
           return
         }
 
@@ -91,7 +92,7 @@ function FilePreview({ source }) {
       </header>
       {preview.loading && <PreviewProgress preview={preview} />}
       {preview.error && <p className="status-note error">{preview.error}</p>}
-      {preview.html && <article className="word-document-preview" dangerouslySetInnerHTML={{ __html: preview.html }} />}
+      {preview.word && <WordPreview word={preview.word} />}
       {preview.pdf && <PdfPreview file={preview.pdf} />}
       {preview.objectUrl && <object className="native-file-preview" data={preview.objectUrl} type={preview.type} aria-label="File preview"><p>This file cannot be previewed by your browser. Use Download instead.</p></object>}
     </section>
