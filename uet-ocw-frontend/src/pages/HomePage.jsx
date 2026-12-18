@@ -86,35 +86,35 @@ export default function HomePage() {
         </section>
 
         <section className="module-grid">
+          <Link className="module-card" to="/about">
+            <span className="module-card-kicker">Our mission</span>
+            <strong>About OCW</strong>
+            <p>Learn how the portal organizes academic information for students.</p>
+          </Link>
           <Link className="module-card" to="/courses">
             <span className="module-card-kicker">Learn</span>
             <strong>Courses</strong>
             <p>Browse course details, teachers, lectures and learning material.</p>
-          </Link>
-          <Link className="module-card" to="/skills-development">
-            <span className="module-card-kicker">Practice</span>
-            <strong>Skills Development</strong>
-            <p>Find practical learning opportunities and supporting resources.</p>
           </Link>
           <Link className="module-card" to="/books">
             <span className="module-card-kicker">Read</span>
             <strong>Books</strong>
             <p>Browse course books and reading resources in a dedicated library.</p>
           </Link>
-          <Link className="module-card" to="/research">
-            <span className="module-card-kicker">Discover</span>
-            <strong>Research</strong>
-            <p>Review academic papers, publications and department research work.</p>
+          <Link className="module-card" to="/skills-development">
+            <span className="module-card-kicker">Practice</span>
+            <strong>Skills Development</strong>
+            <p>Find practical learning opportunities and supporting resources.</p>
           </Link>
           <Link className="module-card" to="/invited-talks">
             <span className="module-card-kicker">Watch</span>
             <strong>Tech Talks</strong>
             <p>Explore technical talks, expert presentations and shared event resources.</p>
           </Link>
-          <Link className="module-card" to="/about">
-            <span className="module-card-kicker">Our mission</span>
-            <strong>About OCW</strong>
-            <p>Learn how the portal organizes academic information for students.</p>
+          <Link className="module-card" to="/research">
+            <span className="module-card-kicker">Discover</span>
+            <strong>Research</strong>
+            <p>Review academic papers, publications and department research work.</p>
           </Link>
         </section>
 
